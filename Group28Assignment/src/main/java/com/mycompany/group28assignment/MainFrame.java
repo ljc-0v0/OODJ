@@ -306,6 +306,18 @@ public class MainFrame extends JFrame {
         container.repaint();
     }
 
+    public void showReport() {
+        AttendanceOfficer officer = (AttendanceOfficer) currentUser;
+
+        JPanel reportPanel = officer.generateReportPanel(this);
+
+        container.add(reportPanel, "GenerateReport");
+        cards.show(container, "GenerateReport");
+
+        container.revalidate();
+        container.repaint();
+    }
+    
     private JPanel facility_OfficerPanel(InventoryEquipmentManagement f) {
 
         JPanel panel = new JPanel(new GridLayout(0, 1, 8, 8));
