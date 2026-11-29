@@ -3,42 +3,52 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JFrame.java to edit this template
  */
 package com.mycompany.group28assignment;
-import java.io.BufferedReader;
+import java.awt.Color;
+import java.awt.Component;
 import java.io.File;
-import java.io.FileReader;
-import java.io.FileWriter;
 import java.io.IOException;
-import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import javax.swing.ButtonGroup;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.JRadioButton;
+import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
 
-public class InstructorRating extends javax.swing.JFrame {
+    public class InstructorRating extends javax.swing.JFrame {
 
     private static final java.util.logging.Logger logger =
             java.util.logging.Logger.getLogger(InstructorRating.class.getName());
 
+    // One saved rating (one line of ratings.txt)
+    private static class Rec {
+        String ratingId = "";
+        String studentId = "";
+        String bookingId = "";
+        String instructor = "";
+        String star = "";
+        String desc = "";
+    }
+
     private final ButtonGroup ratingGroup = new ButtonGroup();
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-    private final Map<String, String> ratedBookingToRatingId = new HashMap<>();
+    // BookingID -> saved rating (used for green rows, and to show the previous rating/feedback)
+    private final Map<String, Rec> ratedBookings = new HashMap<>();
     private static final String RATING_FILE = "data/ratings.txt";
     private final Path bookingsPath = Paths.get("data", "bookings.txt");
     private final Path schedulesPath = Paths.get("data", "schedules.txt");
@@ -46,15 +56,15 @@ public class InstructorRating extends javax.swing.JFrame {
     private javax.swing.JFrame previousFrame;
     private String studentID;
     
-public InstructorRating(JFrame parent, String studentID) {
+    public InstructorRating(JFrame parent, String studentID) {
         this(parent);
         this.studentID = studentID;
+        loadRatedBookings();      // load ratings first so the table can show them
         reloadBookingsTable();
-        loadRatedBookings();
         setRatingEnabled(false);
     }
 
-public InstructorRating(javax.swing.JFrame previous) {
+    public InstructorRating(javax.swing.JFrame previous) {
         this.previousFrame = previous;
         initComponents();
         setupRating();
@@ -77,9 +87,27 @@ public InstructorRating(javax.swing.JFrame previous) {
         }
 
         jTable1.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        reloadBookingsTable();
+
+        // (2) rated bookings are shown in green
+        jTable1.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable t, Object value,
+                    boolean isSelected, boolean hasFocus, int row, int column) {
+                Component c = super.getTableCellRendererComponent(t, value, isSelected, hasFocus, row, column);
+                Object id = t.getValueAt(row, 0);
+                boolean rated = id != null && ratedBookings.containsKey(id.toString().trim());
+                if (rated) {
+                    c.setBackground(isSelected ? new Color(120, 190, 130) : new Color(198, 239, 206));
+                } else {
+                    c.setBackground(isSelected ? t.getSelectionBackground() : t.getBackground());
+                }
+                c.setForeground(Color.BLACK);
+                return c;
+            }
+        });
 
         loadRatedBookings();
+        reloadBookingsTable();
         setRatingEnabled(false);
 
         jTable1.getSelectionModel().addListSelectionListener(e -> {
@@ -92,8 +120,7 @@ public InstructorRating(javax.swing.JFrame previous) {
         btnClear.addActionListener(e -> clearForm());
         btnBack.addActionListener(e -> goBack());
     }
-    
-  private void reloadBookingsTable() {
+    private void reloadBookingsTable() {
         String[] cols = {"BookingID", "Class", "Instructor", "Date", "Attendance"};
         List<Object[]> rows = loadStudentBookingsFromFiles();
         Object[][] data = rows.toArray(new Object[0][]);
@@ -106,62 +133,99 @@ public InstructorRating(javax.swing.JFrame previous) {
         });
     }
 
-   private List<Object[]> loadStudentBookingsFromFiles() {
-    List<Object[]> result = new ArrayList<>();
-    if (!Files.exists(bookingsPath)) {
-        return result;
-    }
+    private List<Object[]> loadStudentBookingsFromFiles() {
+        List<Object[]> result = new ArrayList<>();
+        if (!Files.exists(bookingsPath)) {
+            return result;
+        }
 
-    Map<String, String> instructorMap = new HashMap<>();
-    if (Files.exists(schedulesPath)) {
+        Map<String, String> instructorMap = new HashMap<>();
+        if (Files.exists(schedulesPath)) {
+            try {
+                for (String line : Files.readAllLines(schedulesPath, StandardCharsets.UTF_8)) {
+                    if (line.isBlank()) {
+                        continue;
+                    }
+                    String[] s = line.split("\\s*\\|\\s*", -1);
+                    if (s.length >= 3) {
+                        instructorMap.put(s[0].trim(), s[2].trim());
+                        instructorMap.put(s[1].trim().toLowerCase(), s[2].trim());
+                    }
+                }
+            } catch (IOException ignored) {
+            }
+        }
+
         try {
-            for (String line : Files.readAllLines(schedulesPath, StandardCharsets.UTF_8)) {
+            int idx = 1;
+            for (String line : Files.readAllLines(bookingsPath, StandardCharsets.UTF_8)) {
                 if (line.isBlank()) {
                     continue;
                 }
-                String[] s = line.split("\\s*\\|\\s*", -1);
-                if (s.length >= 3) {
-                    instructorMap.put(s[0].trim(), s[2].trim());
-                    instructorMap.put(s[1].trim().toLowerCase(), s[2].trim());
+                String[] raw = line.split("\\s*\\|\\s*", -1);
+
+                // Format: BookingID | StudentID | ClassID | Class | Instructor | Date | Time | Duration | Status
+                String bookingID = null;
+                String[] p;
+                if (raw.length >= 7 && raw[0].trim().matches("B\\d+")) {
+                    bookingID = raw[0].trim();
+                    p = java.util.Arrays.copyOfRange(raw, 1, raw.length);
+                } else {
+                    p = raw;
                 }
+                if (p.length < 7) {
+                    continue;
+                }
+                if (studentID != null && !studentID.isBlank() && !p[0].trim().equals(studentID)) {
+                    continue;
+                }
+
+                if (bookingID == null) {
+                    bookingID = "B" + String.format("%03d", idx++);
+                }
+
+                // Status is the last column
+                String status = p[p.length - 1].trim();
+                if (status.toLowerCase().startsWith("cancel")) {
+                    continue;
+                }
+
+                String classID = p[1].trim();
+                String className = p[2].trim();
+                String bookingInstructor = p[3].trim();
+                String datePart = p[4].trim();
+                String timePart = p[5].trim();
+
+                String instructor = (!bookingInstructor.isEmpty() && !bookingInstructor.equals("-"))
+                        ? bookingInstructor
+                        : instructorMap.getOrDefault(classID,
+                                instructorMap.getOrDefault(className.toLowerCase(), "-"));
+
+                String formattedDate = formatBookingDateTime(datePart, timePart);
+
+                // Status is shown exactly as written in bookings.txt.
+                // "Attended" only appears after the attendance officer has signed.
+                result.add(new Object[]{bookingID, className, instructor, formattedDate, status});
             }
         } catch (IOException ignored) {
         }
+
+        // newest first
+        result.sort((a, b) -> {
+            String sA = a[3] != null ? a[3].toString().trim() : "";
+            String sB = b[3] != null ? b[3].toString().trim() : "";
+            try {
+                LocalDateTime dtA = LocalDateTime.parse(sA, FMT);
+                LocalDateTime dtB = LocalDateTime.parse(sB, FMT);
+                return dtB.compareTo(dtA);
+            } catch (Exception ex) {
+                return sB.compareTo(sA);
+            }
+        });
+
+        return result;
     }
-
-    try {
-        int idx = 1;
-        for (String line : Files.readAllLines(bookingsPath, StandardCharsets.UTF_8)) {
-            if (line.isBlank()) {
-                continue;
-            }
-            String[] p = line.split("\\s*\\|\\s*", -1);
-            if (p.length < 6) {
-                continue;
-            }
-            if (studentID != null && !studentID.isBlank() && !p[0].trim().equals(studentID)) {
-                continue;
-            }
-
-            String bookingID = "B" + String.format("%03d", idx++);
-            String classID = p[1].trim();
-            String className = p[2].trim();
-            String instructor = instructorMap.getOrDefault(
-                    className.toLowerCase(),
-                    instructorMap.getOrDefault(classID, "-")
-            );
-            String datePart = p[3].trim();
-            String timePart = p[4].trim();
-            String status = p[5].trim();
-
-            String formattedDate = formatBookingDateTime(datePart, timePart);
-            result.add(new Object[]{bookingID, className, instructor, formattedDate, status});
-        }
-    } catch (IOException ignored) {
-    }
-    return result;
-}
-
+     
     private String formatBookingDateTime(String dateStr, String timeStr) {
         try {
             LocalDate d = LocalDate.parse(dateStr);
@@ -182,11 +246,11 @@ public InstructorRating(javax.swing.JFrame previous) {
             return dateStr + " " + timeStr;
         }
     }
-private void goBack() {
+    private void goBack() {
  
     dispose();
 }
-private void setRatingEnabled(boolean enabled) {
+    private void setRatingEnabled(boolean enabled) {
     btn1.setEnabled(enabled);
     btn2.setEnabled(enabled);
     btn3.setEnabled(enabled);
@@ -194,13 +258,14 @@ private void setRatingEnabled(boolean enabled) {
     btn5.setEnabled(enabled);
     txtfeedback.setEnabled(enabled);
     btnClear.setEnabled(enabled);
-}
-
-
-
- private void checkCanRate() {
+    btnsubmit.setEnabled(enabled);   // can't submit for a row that can't be rated
+    }
+    
+    private void checkCanRate() {
+    btnsubmit.setText("Submit");
     int row = jTable1.getSelectedRow();
     if (row < 0) {
+        clearForm();
         setRatingEnabled(false);
         return;
     }
@@ -210,6 +275,7 @@ private void setRatingEnabled(boolean enabled) {
     Object attObj = jTable1.getValueAt(row, 4);
 
     if (idObj == null || dateObj == null || attObj == null) {
+        clearForm();
         setRatingEnabled(false);
         return;
     }
@@ -218,33 +284,56 @@ private void setRatingEnabled(boolean enabled) {
     String dateStr = dateObj.toString().trim();
     String attendance = attObj.toString().trim();
 
-    LocalDateTime classEnd;
+    // (3) already rated -> show the previous rating + feedback, and allow editing
+    Rec existing = ratedBookings.get(id);
+        // 没有被签到就一律不能评分（包括修改旧评分）
+    if (!attendance.equalsIgnoreCase("Attended")) {
+        Rec old = ratedBookings.get(id);
+        clearForm();
+        setRatingEnabled(false);
+        if (old != null) {
+            // 仍然显示旧评分，但不能修改
+            for (JRadioButton r : new JRadioButton[]{btn1, btn2, btn3, btn4, btn5}) {
+                if (r.getText().trim().equals(old.star)) {
+                    r.setSelected(true);
+                }
+            }
+            txtfeedback.setText(old.desc);
+        }
+        JOptionPane.showMessageDialog(this,
+                "Your attendance has not been confirmed by the attendance officer yet.\n"
+              + "You can rate once it is marked as Attended.");
+        return;
+    }
+
+    clearForm();
+
+        LocalDateTime classStart;
     try {
-        classEnd = LocalDateTime.parse(dateStr, FMT);
+        classStart = LocalDateTime.parse(dateStr, FMT);
     } catch (Exception ex) {
         setRatingEnabled(false);
         JOptionPane.showMessageDialog(this, "Invalid date format: " + dateStr);
         return;
     }
 
-    String existingRatingId = ratedBookingToRatingId.get(id);
-    if (existingRatingId != null) {
+    if (!attendance.equalsIgnoreCase("Attended")) {
         setRatingEnabled(false);
-        JOptionPane.showMessageDialog(this,
-                "You have already rated this class (Rating ID: " + existingRatingId + ").");
-    } else if (LocalDateTime.now().isBefore(classEnd)) {
-        setRatingEnabled(false);
-        JOptionPane.showMessageDialog(this,
-                "The class has not ended yet.\nYou can rate after " + dateStr + ".");
-    } else if (!attendance.equalsIgnoreCase("Attended")) {
-        setRatingEnabled(false);
-        JOptionPane.showMessageDialog(this, "Only attended classes can be rated.");
-    } else {
-        setRatingEnabled(true);
+        if (LocalDateTime.now().isBefore(classStart)) {
+            JOptionPane.showMessageDialog(this,
+                    "The class has not started yet.\nYou can rate after your attendance is confirmed.");
+        } else {
+            JOptionPane.showMessageDialog(this,
+                    "Your attendance has not been confirmed by the attendance officer yet.\n"
+                  + "You can rate once it is marked as Attended.");
+        }
+        return;
     }
-}
 
- private void submitRating() {
+    setRatingEnabled(true);
+}
+    
+    private void submitRating() {
         int row = jTable1.getSelectedRow();
         if (row < 0) {
             JOptionPane.showMessageDialog(this, "Please select a booking first.");
@@ -262,43 +351,83 @@ private void setRatingEnabled(boolean enabled) {
             }
         }
 
-        String ratingId = generateNextRatingId();
         String bookingId = jTable1.getValueAt(row, 0).toString().trim();
-        String instructor = jTable1.getValueAt(row, 2).toString().trim();
-        String description = txtfeedback.getText().trim().replace("|", "/");
-        String studentPart = (studentID != null && !studentID.isBlank()) ? studentID.trim() : "GUEST";
+        Rec existing = ratedBookings.get(bookingId);
+
+        Rec rec = new Rec();
+        rec.ratingId = (existing != null) ? existing.ratingId : generateNextRatingId();
+        rec.studentId = (studentID != null && !studentID.isBlank()) ? studentID.trim() : "GUEST";
+        rec.bookingId = bookingId;
+        rec.instructor = jTable1.getValueAt(row, 2).toString().trim();
+        rec.star = ratingStar;
+        rec.desc = txtfeedback.getText().trim().replace("|", "/");
 
         File outFile = new File(RATING_FILE);
         if (outFile.getParentFile() != null && !outFile.getParentFile().exists()) {
             outFile.getParentFile().mkdirs();
         }
 
-        // Format: RatingID|StudentID|BookingID|Instructor|RatingStar|Description
-        try (PrintWriter pw = new PrintWriter(new FileWriter(outFile, true))) {
-            pw.println(ratingId + "|" + studentPart + "|" + bookingId + "|" + instructor + "|" + ratingStar + "|" + description);
+        try {
+            if (existing == null) {
+                // new rating -> append a line
+                Files.write(outFile.toPath(), (formatLine(rec) + System.lineSeparator()).getBytes(StandardCharsets.UTF_8),
+                        StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            } else {
+                // (3) edited rating -> replace the old line
+                updateRatingInFile(rec);
+            }
         } catch (IOException ex) {
             JOptionPane.showMessageDialog(this, "Failed to save: " + ex.getMessage());
             return;
         }
 
-        ratedBookingToRatingId.put(bookingId, ratingId);
-        JOptionPane.showMessageDialog(this,
-                "Thank you! Rating ID " + ratingId + " linked to Booking ID " + bookingId + " has been saved.\nFile: "
-                        + outFile.getAbsolutePath());
-        clearForm();
-        setRatingEnabled(false);
+        ratedBookings.put(bookingId, rec);
+
+        // (2) repaint so the rated row turns green
+        jTable1.repaint();
+        btnsubmit.setText("Update");
+
+        // (4) just say thank you - no file path
+        JOptionPane.showMessageDialog(this, "Thank you for your feedback!");
     }
-private void clearForm() {
+
+    private String formatLine(Rec r) {
+    // Format: RatingID|StudentID|BookingID|Instructor|RatingStar|Description
+    return r.ratingId + "|" + r.studentId + "|" + r.bookingId + "|" + r.instructor + "|" + r.star + "|" + r.desc;
+}
+    
+    private void updateRatingInFile(Rec rec) throws IOException {
+    Path path = Paths.get(RATING_FILE);
+    List<String> out = new ArrayList<>();
+    boolean replaced = false;
+    int[] fallback = {1};
+    if (Files.exists(path)) {
+        for (String line : Files.readAllLines(path, StandardCharsets.UTF_8)) {
+            Rec r = parseRatingLine(line, fallback);
+            if (!replaced && r != null && r.bookingId.equals(rec.bookingId) && belongsToCurrentStudent(r)) {
+                out.add(formatLine(rec));
+                replaced = true;
+            } else {
+                out.add(line);
+            }
+        }
+    }
+    if (!replaced) {
+        out.add(formatLine(rec));
+    }
+    Files.write(path, out, StandardCharsets.UTF_8);
+}
+
+    private void clearForm() {
     ratingGroup.clearSelection();
     txtfeedback.setText("");
 }
-private String generateNextRatingId() {
+    private String generateNextRatingId() {
     int maxNum = 0;
-    File f = new File(RATING_FILE);
-    if (f.exists()) {
-        try (BufferedReader br = new BufferedReader(new FileReader(f))) {
-            String line;
-            while ((line = br.readLine()) != null) {
+    Path path = Paths.get(RATING_FILE);
+    if (Files.exists(path)) {
+        try {
+            for (String line : Files.readAllLines(path, StandardCharsets.UTF_8)) {
                 if (line.isBlank()) {
                     continue;
                 }
@@ -316,57 +445,84 @@ private String generateNextRatingId() {
     return String.format("R%03d", maxNum + 1);
 }
 
-private void loadRatedBookings() {
-    ratedBookingToRatingId.clear();
-    File f = new File(RATING_FILE);
-    if (!f.exists()) {
+// Understands all the old and new line formats of ratings.txt
+    private Rec parseRatingLine(String line, int[] fallback) {
+    if (line.isBlank()) {
+        return null;
+    }
+    String[] p = line.split("\\|", -1);
+    String first = p[0].trim();
+    Rec r = new Rec();
+
+    if (p.length >= 6 && first.matches("R\\d+")) {
+        // RatingID|StudentID|BookingID|Instructor|RatingStar|Description
+        r.ratingId = first;
+        r.studentId = p[1].trim();
+        r.bookingId = p[2].trim();
+        r.instructor = p[3].trim();
+        r.star = p[4].trim();
+        r.desc = p[5].trim();
+    } else if (p.length >= 5 && first.matches("R\\d+")) {
+        // RatingID|BookingID|Instructor|RatingStar|Description
+        r.ratingId = first;
+        r.bookingId = p[1].trim();
+        r.instructor = p[2].trim();
+        r.star = p[3].trim();
+        r.desc = p[4].trim();
+    } else if (p.length >= 5 && first.startsWith("S")) {
+        // StudentID|BookingID|Instructor|RatingStar|Description
+        r.ratingId = String.format("R%03d", fallback[0]++);
+        r.studentId = first;
+        r.bookingId = p[1].trim();
+        r.instructor = p[2].trim();
+        r.star = p[3].trim();
+        r.desc = p[4].trim();
+    } else if (p.length >= 4) {
+        // BookingID|Instructor|RatingStar|Description
+        r.ratingId = String.format("R%03d", fallback[0]++);
+        r.bookingId = first;
+        r.instructor = p[1].trim();
+        r.star = p[2].trim();
+        r.desc = p[3].trim();
+    } else {
+        return null;
+    }
+    return r.bookingId.isEmpty() ? null : r;
+}
+    private boolean belongsToCurrentStudent(Rec r) {
+    if (studentID == null || studentID.isBlank() || r.studentId.isEmpty()) {
+        return true;
+    }
+    return r.studentId.equals(studentID.trim());
+}
+
+    private void loadRatedBookings() {
+    ratedBookings.clear();
+    Path path = Paths.get(RATING_FILE);
+    if (!Files.exists(path)) {
         return;
     }
 
-    int fallbackIndex = 1;
-    try (BufferedReader br = new BufferedReader(new FileReader(f))) {
-        String line;
-        while ((line = br.readLine()) != null) {
-            if (line.isBlank()) {
-                continue;
-            }
-            String[] parts = line.split("\\|", -1);
-            String ratingId;
-            String bookingId = "";
-
-            if (parts.length >= 6 && parts[0].trim().matches("R\\d+")) {
-                ratingId = parts[0].trim();
-                bookingId = parts[2].trim();
-            } else if (parts.length >= 5 && parts[0].trim().matches("R\\d+")) {
-                // 兼容格式：RatingID | BookingID | Instructor | RatingStar | Description
-                ratingId = parts[0].trim();
-                bookingId = parts[1].trim();
-            } else if (parts.length >= 2 && parts[0].trim().startsWith("S")) {
-                // 兼容上一版：StudentID | BookingID | Instructor | RatingStar | Description
-                ratingId = String.format("R%03d", fallbackIndex++);
-                bookingId = parts[1].trim();
-            } else if (parts.length >= 1) {
-                // 最早格式：BookingID | Instructor | RatingStar | Description
-                ratingId = String.format("R%03d", fallbackIndex++);
-                bookingId = parts[0].trim();
-            } else {
-                continue;
-            }
-
-            if (!bookingId.isEmpty()) {
-                ratedBookingToRatingId.put(bookingId, ratingId);
+    int[] fallback = {1};
+    try {
+        for (String line : Files.readAllLines(path, StandardCharsets.UTF_8)) {
+            Rec r = parseRatingLine(line, fallback);
+            if (r != null && belongsToCurrentStudent(r)) {
+                ratedBookings.put(r.bookingId, r);
             }
         }
     } catch (IOException ignored) {
     }
 }
+
+    
     /**
      * This method is called from within the constructor to initialize the form.
      * WARNING: Do NOT modify this code. The content of this method is always
      * regenerated by the Form Editor.
      */
     @SuppressWarnings("unchecked")
-    // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
+    // <editor-fold defaultstate="collapsed" desc="Generated Code">                          
     private void initComponents() {
 
         jLabel2 = new javax.swing.JLabel();
@@ -435,6 +591,7 @@ private void loadRatedBookings() {
         btn5.setText("5");
 
         btn3.setText("3");
+        btn3.addActionListener(this::btn3ActionPerformed);
 
         jLabel6.setText("My feedback");
 
@@ -447,95 +604,89 @@ private void loadRatedBookings() {
         layout.setHorizontalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(layout.createSequentialGroup()
-                .addContainerGap()
-                .addComponent(jLabel6, javax.swing.GroupLayout.PREFERRED_SIZE, 72, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                .addComponent(btnsubmit)
-                .addGap(18, 18, 18)
-                .addComponent(btnClear)
-                .addGap(34, 34, 34))
+                .addContainerGap(14, Short.MAX_VALUE)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING)
+                        .addComponent(txtfeedback, javax.swing.GroupLayout.PREFERRED_SIZE, 540, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addGroup(layout.createSequentialGroup()
+                            .addComponent(btnsubmit)
+                            .addGap(18, 18, 18)
+                            .addComponent(btnClear)
+                            .addGap(18, 18, 18)
+                            .addComponent(btnBack))
+                        .addComponent(jScrollPane1, javax.swing.GroupLayout.PREFERRED_SIZE, 540, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addComponent(jLabel6, javax.swing.GroupLayout.PREFERRED_SIZE, 72, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(jLabel5, javax.swing.GroupLayout.PREFERRED_SIZE, 66, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addContainerGap(16, Short.MAX_VALUE))
             .addGroup(layout.createSequentialGroup()
+                .addContainerGap()
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addGroup(layout.createSequentialGroup()
-                        .addGap(21, 21, 21)
-                        .addComponent(jLabel1))
-                    .addGroup(layout.createSequentialGroup()
-                        .addGap(14, 14, 14)
-                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                            .addGroup(layout.createSequentialGroup()
-                                .addGap(145, 145, 145)
-                                .addComponent(btn3, javax.swing.GroupLayout.PREFERRED_SIZE, 42, javax.swing.GroupLayout.PREFERRED_SIZE))
-                            .addGroup(layout.createSequentialGroup()
-                                .addComponent(jLabel5, javax.swing.GroupLayout.PREFERRED_SIZE, 37, javax.swing.GroupLayout.PREFERRED_SIZE)
-                                .addGap(18, 18, 18)
-                                .addComponent(btn1, javax.swing.GroupLayout.PREFERRED_SIZE, 41, javax.swing.GroupLayout.PREFERRED_SIZE)
-                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                                .addComponent(btn2, javax.swing.GroupLayout.PREFERRED_SIZE, 37, javax.swing.GroupLayout.PREFERRED_SIZE)))
+                        .addGap(72, 72, 72)
+                        .addComponent(btn1, javax.swing.GroupLayout.PREFERRED_SIZE, 41, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                        .addComponent(btn2, javax.swing.GroupLayout.PREFERRED_SIZE, 37, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
+                        .addComponent(btn3, javax.swing.GroupLayout.PREFERRED_SIZE, 42, javax.swing.GroupLayout.PREFERRED_SIZE)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                         .addComponent(btn4, javax.swing.GroupLayout.PREFERRED_SIZE, 41, javax.swing.GroupLayout.PREFERRED_SIZE)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                         .addComponent(btn5, javax.swing.GroupLayout.PREFERRED_SIZE, 40, javax.swing.GroupLayout.PREFERRED_SIZE))
-                    .addGroup(layout.createSequentialGroup()
-                        .addContainerGap()
-                        .addComponent(jScrollPane1, javax.swing.GroupLayout.PREFERRED_SIZE, 540, javax.swing.GroupLayout.PREFERRED_SIZE))
-                    .addGroup(layout.createSequentialGroup()
-                        .addContainerGap()
-                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING)
-                            .addComponent(btnBack)
-                            .addComponent(txtfeedback, javax.swing.GroupLayout.PREFERRED_SIZE, 521, javax.swing.GroupLayout.PREFERRED_SIZE))))
-                .addContainerGap(24, Short.MAX_VALUE))
+                    .addComponent(jLabel1))
+                .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
         );
         layout.setVerticalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(layout.createSequentialGroup()
-                .addGap(18, 18, 18)
+                .addGap(24, 24, 24)
                 .addComponent(jLabel1)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
-                .addComponent(jScrollPane1, javax.swing.GroupLayout.PREFERRED_SIZE, 88, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addGroup(layout.createSequentialGroup()
-                        .addGap(83, 83, 83)
-                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                            .addComponent(btnsubmit)
-                            .addComponent(btnClear)))
-                    .addGroup(layout.createSequentialGroup()
-                        .addGap(26, 26, 26)
-                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                            .addComponent(jLabel5)
-                            .addComponent(btn1)
-                            .addComponent(btn2)
-                            .addComponent(btn3)
-                            .addComponent(btn4)
-                            .addComponent(btn5))
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                        .addComponent(jLabel6)))
                 .addGap(18, 18, 18)
+                .addComponent(jScrollPane1, javax.swing.GroupLayout.PREFERRED_SIZE, 102, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addGap(18, 18, 18)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                        .addComponent(btn1)
+                        .addComponent(btn2)
+                        .addComponent(btn3)
+                        .addComponent(btn4)
+                        .addComponent(btn5))
+                    .addComponent(jLabel5))
+                .addGap(11, 11, 11)
+                .addComponent(jLabel6)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
                 .addComponent(txtfeedback, javax.swing.GroupLayout.PREFERRED_SIZE, 56, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(37, 37, 37)
-                .addComponent(btnBack)
-                .addGap(514, 514, 514))
+                .addGap(12, 12, 12)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(btnClear)
+                    .addComponent(btnsubmit)
+                    .addComponent(btnBack))
+                .addContainerGap(80, Short.MAX_VALUE))
         );
 
         pack();
-    }// </editor-fold>//GEN-END:initComponents
+    }// </editor-fold>                        
 
-    private void btn2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btn2ActionPerformed
+    private void btn2ActionPerformed(java.awt.event.ActionEvent evt) {                                     
         // TODO add your handling code here:
-    }//GEN-LAST:event_btn2ActionPerformed
+    }                                    
 
-    private void txtfeedbackActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_txtfeedbackActionPerformed
+    private void txtfeedbackActionPerformed(java.awt.event.ActionEvent evt) {                                            
         // TODO add your handling code here:
-    }//GEN-LAST:event_txtfeedbackActionPerformed
+    }                                           
+
+    private void btn3ActionPerformed(java.awt.event.ActionEvent evt) {                                     
+        // TODO add your handling code here:
+    }                                    
 
     /**
      * @param args the command line arguments
      */
     public static void main(String args[]) {
-        java.awt.EventQueue.invokeLater(() ->
+         java.awt.EventQueue.invokeLater(() ->
                 JOptionPane.showMessageDialog(null, "Please open this page through Student Login."));
     }
 
-    // Variables declaration - do not modify//GEN-BEGIN:variables
+    // Variables declaration - do not modify                     
     private javax.swing.JRadioButton btn1;
     private javax.swing.JRadioButton btn2;
     private javax.swing.JRadioButton btn3;
@@ -553,5 +704,5 @@ private void loadRatedBookings() {
     private javax.swing.JTable jTable1;
     private javax.swing.JTable jTable2;
     private javax.swing.JTextField txtfeedback;
-    // End of variables declaration//GEN-END:variables
+    // End of variables declaration                   
 }
