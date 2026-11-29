@@ -9,13 +9,19 @@ import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import com.toedter.calendar.JDateChooser;
 import javax.swing.table.TableRowSorter;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 public class AttendanceOfficer extends User{
     private MainFrame mainFrame;
-    
+
+    private Path getDataFile(String fileName) {
+        return Path.of("data", fileName);
+    }
+
     public AttendanceOfficer(String userID) {
         try {
-            List<String> lines = Files.readAllLines(Path.of("users.txt"));
+            List<String> lines = Files.readAllLines(getDataFile("users.txt"));
             for (String line : lines) {
                 String[] parts = line.split("\\|");
                 if (!userID.isEmpty() && userID.equals(parts[0])) {
@@ -28,13 +34,11 @@ public class AttendanceOfficer extends User{
                 }
             }
         } catch (Exception ex) {
-
         }
-    }   
-    
+    }
 
     public JPanel viewClassPanel(MainFrame mainFrame) {
-        String[] columns = {"Class ID", "Class Name", "Discipline"};
+        String[] columns = {"ID", "Instructor"};
 
         DefaultTableModel model = new DefaultTableModel(columns, 0) {
             @Override
@@ -44,7 +48,7 @@ public class AttendanceOfficer extends User{
         };
 
         try {
-            List<String> lines = Files.readAllLines(Path.of("classInfo.txt"));
+            List<String> lines = Files.readAllLines(getDataFile("users.txt"));
 
             for (String line : lines) {
                 if (line.trim().isEmpty()) {
@@ -53,32 +57,32 @@ public class AttendanceOfficer extends User{
 
                 String[] parts = line.split("\\|", -1);
 
-                if (parts.length >= 6) {
+                if (parts.length >= 8
+                        && parts[5].trim().equals("Instructor")
+                        && parts[7].trim().equalsIgnoreCase("true")) {
                     model.addRow(new Object[]{
                         parts[0].trim(),
-                        parts[1].trim(),
-                        parts[2].trim()
+                        parts[1].trim()
                     });
                 }
             }
 
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(null,
-                    "Error reading class file: " + ex.getMessage());
+                    "Error reading instructor file: " + ex.getMessage());
         }
 
         JPanel panel = new JPanel(new BorderLayout(10, 10));
 
-        JLabel title = new JLabel("Class", JLabel.CENTER);
+        JLabel title = new JLabel("Instructor", JLabel.CENTER);
         title.setFont(new Font("Arial", Font.BOLD, 22));
 
         JTextField searchField = new JTextField(15);
 
         String[] filterOptions = {
             "All",
-            "Class ID",
-            "Class Name",
-            "Discipline"
+            "ID",
+            "Instructor"
         };
 
         JComboBox<String> filterBox = new JComboBox<>(filterOptions);
@@ -110,28 +114,50 @@ public class AttendanceOfficer extends User{
         JPanel bottomPanel = new JPanel(new BorderLayout());
         bottomPanel.add(backBtn, BorderLayout.CENTER);
 
-        searchField.addActionListener(e -> {
+        Runnable searchInstructor = () -> {
             String keyword = searchField.getText().trim();
             int selectedFilter = filterBox.getSelectedIndex();
 
             if (keyword.isEmpty()) {
                 sorter.setRowFilter(null);
+
             } else if (selectedFilter == 0) {
                 sorter.setRowFilter(
-                    RowFilter.regexFilter(
-                        "(?i)" + java.util.regex.Pattern.quote(keyword),
-                        0, 1, 2
-                    )
+                        RowFilter.regexFilter(
+                                "(?i)" + java.util.regex.Pattern.quote(keyword),
+                                0, 1
+                        )
                 );
+
             } else {
                 sorter.setRowFilter(
-                    RowFilter.regexFilter(
-                        "(?i)" + java.util.regex.Pattern.quote(keyword),
-                        selectedFilter - 1
-                    )
+                        RowFilter.regexFilter(
+                                "(?i)" + java.util.regex.Pattern.quote(keyword),
+                                selectedFilter - 1
+                        )
                 );
             }
+        };
+
+        searchField.getDocument().addDocumentListener(
+                new javax.swing.event.DocumentListener() {
+            @Override
+            public void insertUpdate(javax.swing.event.DocumentEvent e) {
+                searchInstructor.run();
+            }
+
+            @Override
+            public void removeUpdate(javax.swing.event.DocumentEvent e) {
+                searchInstructor.run();
+            }
+
+            @Override
+            public void changedUpdate(javax.swing.event.DocumentEvent e) {
+                searchInstructor.run();
+            }
         });
+
+        filterBox.addActionListener(e -> searchInstructor.run());
 
         clearBtn.addActionListener(e -> {
             searchField.setText("");
@@ -143,19 +169,18 @@ public class AttendanceOfficer extends User{
         table.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override
             public void mouseClicked(java.awt.event.MouseEvent e) {
-                if (e.getClickCount() == 2 &&
-                        SwingUtilities.isLeftMouseButton(e)) {
-
+                if (e.getClickCount() == 2
+                        && SwingUtilities.isLeftMouseButton(e)) {
                     int selectedRow = table.rowAtPoint(e.getPoint());
 
                     if (selectedRow != -1) {
-                        int modelRow =
-                                table.convertRowIndexToModel(selectedRow);
+                        int modelRow = table.convertRowIndexToModel(selectedRow);
 
-                        String classID = model.getValueAt(
-                                modelRow, 0).toString();
+                        String instructorID = model.getValueAt(
+                                modelRow, 0
+                        ).toString();
 
-                        mainFrame.showAttendanceList(classID);
+                        mainFrame.showAttendanceList(instructorID);
                     }
                 }
             }
@@ -177,24 +202,92 @@ public class AttendanceOfficer extends User{
         return panel;
     }
 
-    
     private void checkAttendanceFile() {
-        Path path = Path.of("attendanceList.txt");
+        Path path = getDataFile("attendanceList.txt");
 
         try {
             if (Files.notExists(path)) {
+                Files.createDirectories(path.getParent());
                 Files.createFile(path);
             }
         } catch (IOException ex) {
-            JOptionPane.showMessageDialog(null,
-                    "Error creating attendance file: " + ex.getMessage());
+            ex.printStackTrace();
         }
     }
-    
-    public JPanel viewAttendanceListPanel(MainFrame mainFrame, String classID) {
-        checkAttendanceFile();
 
-        String[] columns = {"Attendance ID", "Class ID", "Date", "Created By"};
+    private void checkStudentAttendanceFile() {
+        Path path = getDataFile("studentAttendance.txt");
+
+        try {
+            if (Files.notExists(path)) {
+                Files.createDirectories(path.getParent());
+                Files.createFile(path);
+            }
+        } catch (IOException ex) {
+            ex.printStackTrace();
+        }
+    }
+
+    private String createAttendanceRecord(
+            String classID, String date, String instructorID) {
+        try {
+            List<String> lines = Files.readAllLines(
+                    getDataFile("attendanceList.txt"));
+
+            int nextID = 1;
+
+            for (String line : lines) {
+                if (line.trim().isEmpty()) {
+                    continue;
+                }
+
+                String[] parts = line.split("\\|", -1);
+
+                if (parts[0].startsWith("A")) {
+                    try {
+                        int number = Integer.parseInt(parts[0].substring(1));
+
+                        if (number >= nextID) {
+                            nextID = number + 1;
+                        }
+                    } catch (NumberFormatException ex) {
+                    }
+                }
+            }
+
+            String attendanceID = String.format("A%06d", nextID);
+
+            String record = attendanceID + "|"
+                    + classID + "|"
+                    + date + "|"
+                    + instructorID;
+
+            Files.write(
+                    getDataFile("attendanceList.txt"),
+                    List.of(record),
+                    StandardOpenOption.APPEND
+            );
+
+            return attendanceID;
+
+        } catch (IOException ex) {
+            ex.printStackTrace();
+            return null;
+        }
+    }
+
+    public JPanel viewAttendanceListPanel(MainFrame mainFrame, String instructorID) {
+        checkAttendanceFile();
+        checkStudentAttendanceFile();
+
+        String[] columns = {
+            "Attendance ID",
+            "Class ID",
+            "Class Name",
+            "Discipline",
+            "Date",
+            "Time"
+        };
 
         DefaultTableModel model = new DefaultTableModel(columns, 0) {
             @Override
@@ -204,28 +297,88 @@ public class AttendanceOfficer extends User{
         };
 
         try {
-            List<String> lines = Files.readAllLines(
-                    Path.of("attendanceList.txt"));
+            List<String> scheduleLines = Files.readAllLines(
+                    getDataFile("schedules.txt"));
 
-            for (String line : lines) {
+            List<String> attendanceLines = Files.readAllLines(
+                    getDataFile("attendanceList.txt"));
+
+            LocalDateTime currentDateTime = LocalDateTime.now();
+
+            for (String line : scheduleLines) {
                 if (line.trim().isEmpty()) {
                     continue;
                 }
 
                 String[] parts = line.split("\\|", -1);
 
-                if (parts.length >= 4 && parts[1].trim().equals(classID)) {
+                if (parts.length < 10) {
+                    continue;
+                }
+
+                String classID = parts[0].trim();
+                String className = parts[1].trim();
+                String discipline = parts[2].trim();
+                String date = parts[3].trim();
+                String time = parts[4].trim();
+                String status = parts[6].trim();
+                String scheduleInstructorID = parts[9].trim();
+
+                if (!scheduleInstructorID.equals(instructorID)) {
+                    continue;
+                }
+
+                if (!status.equalsIgnoreCase("Available")) {
+                    continue;
+                }
+
+                LocalDateTime scheduleDateTime = LocalDateTime.parse(
+                        date + "T" + time,
+                        DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")
+                );
+
+                if (currentDateTime.isBefore(scheduleDateTime)) {
+                    continue;
+                }
+
+                String attendanceID = null;
+
+                for (String attendanceLine : attendanceLines) {
+                    if (attendanceLine.trim().isEmpty()) {
+                        continue;
+                    }
+
+                    String[] attendanceParts =
+                            attendanceLine.split("\\|", -1);
+
+                    if (attendanceParts.length >= 4
+                            && attendanceParts[1].trim().equals(classID)) {
+                        attendanceID = attendanceParts[0].trim();
+                        break;
+                    }
+                }
+
+                if (attendanceID == null) {
+                    attendanceID = createAttendanceRecord(
+                            classID, date, instructorID
+                    );
+                }
+
+                if (attendanceID != null) {
                     model.addRow(new Object[]{
-                        parts[0].trim(),
-                        parts[1].trim(),
-                        parts[2].trim(),
-                        parts[3].trim()
+                        attendanceID,
+                        classID,
+                        className,
+                        discipline,
+                        date,
+                        time
                     });
                 }
             }
-        } catch (IOException ex) {
+
+        } catch (Exception ex) {
             JOptionPane.showMessageDialog(null,
-                    "Error reading attendance file: " + ex.getMessage());
+                    "Error loading attendance list: " + ex.getMessage());
         }
 
         JPanel panel = new JPanel(new BorderLayout(10, 10));
@@ -233,24 +386,29 @@ public class AttendanceOfficer extends User{
         JLabel title = new JLabel("Attendance List", JLabel.CENTER);
         title.setFont(new Font("Arial", Font.BOLD, 22));
 
-        com.toedter.calendar.JDateChooser dateChooser =
-                new com.toedter.calendar.JDateChooser();
+        JTextField searchField = new JTextField(15);
 
-        dateChooser.setDateFormatString("yyyy-MM-dd");
-        dateChooser.setPreferredSize(new Dimension(130, 25));
+        String[] filterOptions = {
+            "All",
+            "Attendance ID",
+            "Class ID",
+            "Class Name",
+            "Discipline",
+            "Date",
+            "Time"
+        };
 
-        JButton searchBtn = new JButton("Search");
+        JComboBox<String> filterBox = new JComboBox<>(filterOptions);
+
         JButton clearBtn = new JButton("Clear");
-        JButton addBtn = new JButton("Add");
-        JButton backBtn = new JButton("Back");
 
         JPanel searchPanel = new JPanel(new FlowLayout());
 
-        searchPanel.add(new JLabel("Date:"));
-        searchPanel.add(dateChooser);
-        searchPanel.add(searchBtn);
+        searchPanel.add(new JLabel("Filter By:"));
+        searchPanel.add(filterBox);
+        searchPanel.add(new JLabel("Search:"));
+        searchPanel.add(searchField);
         searchPanel.add(clearBtn);
-        searchPanel.add(addBtn);
 
         JTable table = new JTable(model);
         table.setRowHeight(30);
@@ -264,29 +422,58 @@ public class AttendanceOfficer extends User{
 
         JScrollPane scrollPane = new JScrollPane(table);
 
+        JButton backBtn = new JButton("Back");
+
         JPanel bottomPanel = new JPanel();
         bottomPanel.add(backBtn);
 
-        searchBtn.addActionListener(e -> {
-            if (dateChooser.getDate() == null) {
-                JOptionPane.showMessageDialog(null,
-                        "Please select a date.");
-                return;
+        Runnable searchAttendance = () -> {
+            String keyword = searchField.getText().trim();
+            int selectedFilter = filterBox.getSelectedIndex();
+
+            if (keyword.isEmpty()) {
+                sorter.setRowFilter(null);
+
+            } else if (selectedFilter == 0) {
+                sorter.setRowFilter(
+                        RowFilter.regexFilter(
+                                "(?i)" + java.util.regex.Pattern.quote(keyword)
+                        )
+                );
+
+            } else {
+                sorter.setRowFilter(
+                        RowFilter.regexFilter(
+                                "(?i)" + java.util.regex.Pattern.quote(keyword),
+                                selectedFilter - 1
+                        )
+                );
+            }
+        };
+
+        searchField.getDocument().addDocumentListener(
+                new javax.swing.event.DocumentListener() {
+            @Override
+            public void insertUpdate(javax.swing.event.DocumentEvent e) {
+                searchAttendance.run();
             }
 
-            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
-            String selectedDate = sdf.format(dateChooser.getDate());
+            @Override
+            public void removeUpdate(javax.swing.event.DocumentEvent e) {
+                searchAttendance.run();
+            }
 
-            sorter.setRowFilter(
-                    RowFilter.regexFilter(
-                            "^" + java.util.regex.Pattern.quote(selectedDate) + "$",
-                            2
-                    )
-            );
+            @Override
+            public void changedUpdate(javax.swing.event.DocumentEvent e) {
+                searchAttendance.run();
+            }
         });
 
+        filterBox.addActionListener(e -> searchAttendance.run());
+
         clearBtn.addActionListener(e -> {
-            dateChooser.setDate(null);
+            searchField.setText("");
+            filterBox.setSelectedIndex(0);
             sorter.setRowFilter(null);
             table.clearSelection();
         });
@@ -294,9 +481,8 @@ public class AttendanceOfficer extends User{
         table.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override
             public void mouseClicked(java.awt.event.MouseEvent e) {
-                if (e.getClickCount() == 2 &&
-                        SwingUtilities.isLeftMouseButton(e)) {
-
+                if (e.getClickCount() == 2
+                        && SwingUtilities.isLeftMouseButton(e)) {
                     int selectedRow = table.rowAtPoint(e.getPoint());
 
                     if (selectedRow != -1) {
@@ -310,10 +496,6 @@ public class AttendanceOfficer extends User{
                     }
                 }
             }
-        });
-
-        addBtn.addActionListener(e -> {
-            addAttendanceList(model, classID);
         });
 
         backBtn.addActionListener(e -> {
@@ -331,389 +513,261 @@ public class AttendanceOfficer extends User{
 
         return panel;
     }
-    
-    
-    public void addAttendanceList(DefaultTableModel model, String classID) {
+
+    public JPanel markAttendance(MainFrame mainFrame, String attendanceID) {
+        JPanel panel = new JPanel(new BorderLayout(10, 10));
+
+        JLabel title = new JLabel(
+                "Mark Attendance - " + attendanceID,
+                JLabel.CENTER
+        );
+        title.setFont(new Font("Arial", Font.BOLD, 22));
+
+        Map<String, String> statusMap = new LinkedHashMap<>();
+        Map<String, JPanel> rowMap = new LinkedHashMap<>();
+        Map<String, String> studentNames = new LinkedHashMap<>();
+
+        Set<String> bookedStudents = new LinkedHashSet<>();
 
         try {
-            Path attendancePath = Path.of("attendanceList.txt");
-            Path studentAttendancePath = Path.of("studentAttendance.txt");
-            Path studentPath = Path.of("student.txt");
-            Path schedulePath = Path.of("schedules.txt");
+            Path attendancePath = getDataFile("attendanceList.txt");
+            Path bookingPath = getDataFile("bookings.txt");
+            Path usersPath = getDataFile("users.txt");
+            Path studentAttendancePath = getDataFile("studentAttendance.txt");
 
-            // Create attendance files if they do not exist
             if (Files.notExists(attendancePath)) {
-                Files.createFile(attendancePath);
+                JOptionPane.showMessageDialog(panel, "Attendance list file not found.");
+                return panel;
+            }
+
+            if (Files.notExists(bookingPath)) {
+                JOptionPane.showMessageDialog(panel, "Booking file not found.");
+                return panel;
+            }
+
+            if (Files.notExists(usersPath)) {
+                JOptionPane.showMessageDialog(panel, "Users file not found.");
+                return panel;
             }
 
             if (Files.notExists(studentAttendancePath)) {
                 Files.createFile(studentAttendancePath);
             }
 
-            // Check student file
-            if (Files.notExists(studentPath)) {
-                JOptionPane.showMessageDialog(null,
-                        "Student file not found.");
-                return;
-            }
+            String classID = "";
 
-            // Check schedule file
-            if (Files.notExists(schedulePath)) {
-                JOptionPane.showMessageDialog(null,
-                        "Schedule file not found.");
-                return;
-            }
-
-            // Get available schedules for this class
-            JComboBox<String> scheduleCombo = new JComboBox<>();
-
-            List<String> scheduleLines =
-                    Files.readAllLines(schedulePath);
-
-            Map<String, String> scheduleDates = new HashMap<>();
-
-            for (String line : scheduleLines) {
-
-                if (line.trim().isEmpty()) {
-                    continue;
-                }
-
-                String[] parts = line.split("\\|", -1);
-
-                if (parts.length >= 7
-                        && parts[0].trim().equals(classID)
-                        && parts[6].trim().equalsIgnoreCase("Available")) {
-
-                    String scheduleInfo =
-                            parts[1].trim() + " - "
-                            + parts[2].trim() + " - "
-                            + parts[3].trim() + " - "
-                            + parts[4].trim();
-
-                    scheduleCombo.addItem(scheduleInfo);
-
-                    scheduleDates.put(scheduleInfo, parts[3].trim());
-                }
-            }
-
-            // Check available schedules
-            if (scheduleCombo.getItemCount() == 0) {
-                JOptionPane.showMessageDialog(null,
-                        "No available schedule for this class.");
-                return;
-            }
-
-            // Input panel
-            JPanel inputPanel = new JPanel(
-                    new GridLayout(3, 2, 5, 5));
-
-            inputPanel.add(new JLabel("Class ID:"));
-            inputPanel.add(new JLabel(classID));
-
-            inputPanel.add(new JLabel("Schedule:"));
-            inputPanel.add(scheduleCombo);
-
-            inputPanel.add(new JLabel("Created By:"));
-            inputPanel.add(new JLabel(this.userName));
-
-            int result = JOptionPane.showConfirmDialog(
-                    null,
-                    inputPanel,
-                    "Add Attendance List",
-                    JOptionPane.OK_CANCEL_OPTION,
-                    JOptionPane.PLAIN_MESSAGE
-            );
-
-            if (result != JOptionPane.OK_OPTION) {
-                return;
-            }
-
-            // Get selected schedule and date
-            String selectedSchedule =
-                    (String) scheduleCombo.getSelectedItem();
-
-            if (selectedSchedule == null) {
-                JOptionPane.showMessageDialog(null,
-                        "Please select a schedule.");
-                return;
-            }
-
-            String date = scheduleDates.get(selectedSchedule);
-
-            // Get students belonging to this class
-            List<String> studentLines =
-                    Files.readAllLines(studentPath);
-
-            List<String> studentIDs = new ArrayList<>();
-
-            for (String line : studentLines) {
-
-                if (line.trim().isEmpty()) {
-                    continue;
-                }
-
-                String[] parts = line.split("\\|", -1);
-
-                if (parts.length >= 4
-                        && parts[2].trim().equalsIgnoreCase("Student")
-                        && parts[3].trim().equals(classID)) {
-
-                    studentIDs.add(parts[0].trim());
-                }
-            }
-
-            if (studentIDs.isEmpty()) {
-                JOptionPane.showMessageDialog(null,
-                        "No students found in this class.");
-                return;
-            }
-
-            // Generate next Attendance ID
-            int nextID = 1;
-
-            List<String> attendanceLines =
-                    Files.readAllLines(attendancePath);
+            List<String> attendanceLines = Files.readAllLines(attendancePath);
 
             for (String line : attendanceLines) {
-
                 if (line.trim().isEmpty()) {
                     continue;
                 }
 
                 String[] parts = line.split("\\|", -1);
 
-                if (parts.length >= 1 && parts[0].startsWith("A")) {
-
-                    try {
-                        int number = Integer.parseInt(
-                                parts[0].substring(1));
-
-                        if (number >= nextID) {
-                            nextID = number + 1;
-                        }
-
-                    } catch (NumberFormatException ex) {
-
-                    }
+                if (parts.length >= 2
+                        && parts[0].trim().equals(attendanceID)) {
+                    classID = parts[1].trim();
+                    break;
                 }
             }
 
-            String attendanceID =
-                    String.format("A%03d", nextID);
-
-            // Save attendance record
-            String attendanceRecord =
-                    attendanceID + "|"
-                    + classID + "|"
-                    + date + "|"
-                    + this.userName;
-
-            Files.writeString(
-                    attendancePath,
-                    attendanceRecord + System.lineSeparator(),
-                    StandardOpenOption.APPEND
-            );
-
-            // Create student attendance records
-            List<String> studentAttendanceRecords =
-                    new ArrayList<>();
-
-            for (String studentID : studentIDs) {
-
-                String record =
-                        attendanceID + "|"
-                        + studentID + "|Absent";
-
-                studentAttendanceRecords.add(record);
-            }
-
-            Files.write(
-                    studentAttendancePath,
-                    studentAttendanceRecords,
-                    StandardOpenOption.APPEND
-            );
-
-            // Update JTable
-            model.addRow(new Object[]{
-                attendanceID,
-                classID,
-                date,
-                this.userName
-            });
-
-            JOptionPane.showMessageDialog(null,
-                    "Attendance List added successfully!");
-
-        } catch (IOException ex) {
-
-            JOptionPane.showMessageDialog(null,
-                    "Error: " + ex.getMessage());
-        }
-    }
-
-    
-
-    public JPanel markAttendance(MainFrame mainFrame, String attendanceID) {
-        JPanel panel = new JPanel(new BorderLayout(10, 10));
-        JLabel title = new JLabel("Mark Attendance - " + attendanceID, JLabel.CENTER);
-        title.setFont(new Font("Arial", Font.BOLD, 22));
-
-        Map<String, String> statusMap = new LinkedHashMap<>();
-        Map<String, JPanel> rowMap = new HashMap<>();
-        Map<String, String> studentNames = new HashMap<>();
-
-        try {
-            Path studentPath = Path.of("student.txt");
-            Path studentAttendancePath = Path.of("studentAttendance.txt");
-
-            if (Files.notExists(studentPath)) {
-                JOptionPane.showMessageDialog(panel, "Student file not found.");
+            if (classID.isEmpty()) {
+                JOptionPane.showMessageDialog(panel, "Class ID not found.");
                 return panel;
             }
 
-            if (Files.notExists(studentAttendancePath)) {
-                JOptionPane.showMessageDialog(panel, "Student attendance file not found.");
-                return panel;
-            }
+            List<String> bookingLines = Files.readAllLines(bookingPath);
 
-            List<String> studentLines = Files.readAllLines(studentPath);
-
-            for (String line : studentLines) {
+            for (String line : bookingLines) {
                 if (line.trim().isEmpty()) {
                     continue;
                 }
 
                 String[] parts = line.split("\\|", -1);
 
-                if (parts.length >= 2) {
-                    studentNames.put(parts[0].trim(), parts[1].trim());
+                if (parts.length < 9) {
+                    continue;
+                }
+
+                String userID = parts[1].trim();
+                String bookingClassID = parts[2].trim();
+                String bookingStatus = parts[parts.length - 1].trim();
+
+                if (!bookingClassID.equals(classID)) {
+                    continue;
+                }
+
+                if (!bookingStatus.equalsIgnoreCase("Booked")) {
+                    continue;
+                }
+
+                bookedStudents.add(userID);
+            }
+
+            List<String> userLines = Files.readAllLines(usersPath);
+
+            for (String line : userLines) {
+                if (line.trim().isEmpty()) {
+                    continue;
+                }
+
+                String[] parts = line.split("\\|", -1);
+
+                if (parts.length < 6) {
+                    continue;
+                }
+
+                String userID = parts[0].trim();
+                String userName = parts[1].trim();
+                String role = parts[5].trim();
+
+                if (role.equalsIgnoreCase("Student")
+                        && bookedStudents.contains(userID)) {
+                    studentNames.put(userID, userName);
                 }
             }
 
-            List<String> attendanceLines =
+            List<String> attendanceRecordLines =
                     Files.readAllLines(studentAttendancePath);
+
+            for (String line : attendanceRecordLines) {
+                if (line.trim().isEmpty()) {
+                    continue;
+                }
+
+                String[] parts = line.split("\\|", -1);
+
+                if (parts.length >= 3
+                        && parts[0].trim().equals(attendanceID)) {
+                    statusMap.put(
+                            parts[1].trim(),
+                            parts[2].trim().isEmpty() ? "Absent" : parts[2].trim()
+                    );
+                }
+            }
+
+            List<String> newRecords = new ArrayList<>();
+
+            for (String userID : studentNames.keySet()) {
+                if (!statusMap.containsKey(userID)) {
+                    statusMap.put(userID, "Absent");
+                    newRecords.add(attendanceID + "|" + userID + "|Absent");
+                }
+            }
+
+            if (!newRecords.isEmpty()) {
+                Files.write(
+                        studentAttendancePath,
+                        newRecords,
+                        StandardOpenOption.CREATE,
+                        StandardOpenOption.APPEND
+                );
+            }
 
             JPanel studentListPanel = new JPanel();
             studentListPanel.setLayout(new BoxLayout(
                     studentListPanel, BoxLayout.Y_AXIS
             ));
 
-            boolean found = false;
-
-            for (String line : attendanceLines) {
-                if (line.trim().isEmpty()) {
-                    continue;
-                }
-
-                String[] parts = line.split("\\|", -1);
-
-                if (parts.length < 3 || !parts[0].trim().equals(attendanceID)) {
-                    continue;
-                }
-
-                found = true;
-
-                String studentID = parts[1].trim();
-                String status = parts[2].trim();
-
-                if (status.isEmpty()) {
-                    status = "Absent";
-                }
-
-                statusMap.put(studentID, status);
-
-                String studentName = studentNames.getOrDefault(
-                        studentID, "Unknown Student"
+            if (studentNames.isEmpty()) {
+                JLabel noStudentLabel = new JLabel(
+                        "No booked students found for this class."
                 );
+                noStudentLabel.setHorizontalAlignment(SwingConstants.CENTER);
 
-                JPanel studentRow = new JPanel(new BorderLayout(10, 0));
-                studentRow.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-                studentRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 55));
-                studentRow.setOpaque(true);
+                studentListPanel.add(noStudentLabel);
 
-                JLabel nameLabel = new JLabel(
-                        studentName + " (" + studentID + ")"
-                );
+            } else {
+                for (String studentID : studentNames.keySet()) {
+                    String studentName = studentNames.get(studentID);
 
-                nameLabel.setFont(new Font("Arial", Font.BOLD, 14));
-                nameLabel.setOpaque(false);
+                    String status = statusMap.get(studentID);
 
-                JPanel buttonPanel = new JPanel(
-                        new FlowLayout(FlowLayout.RIGHT, 5, 0)
-                );
+                    JPanel studentRow = new JPanel(new BorderLayout(10, 0));
+                    studentRow.setBorder(
+                            BorderFactory.createEmptyBorder(10, 10, 10, 10)
+                    );
+                    studentRow.setMaximumSize(
+                            new Dimension(Integer.MAX_VALUE, 55)
+                    );
+                    studentRow.setOpaque(true);
 
-                buttonPanel.setOpaque(false);
+                    JLabel nameLabel = new JLabel(
+                            studentName + " (" + studentID + ")"
+                    );
 
-                JButton absentBtn = new JButton("Absent");
-                JButton presentBtn = new JButton("Present");
-                JButton lateBtn = new JButton("Late");
+                    nameLabel.setFont(new Font("Arial", Font.BOLD, 14));
 
-                JButton[] buttons = {
-                    absentBtn, presentBtn, lateBtn
-                };
+                    JPanel buttonPanel = new JPanel(
+                            new FlowLayout(FlowLayout.RIGHT, 5, 0)
+                    );
+                    buttonPanel.setOpaque(false);
 
-                for (JButton button : buttons) {
-                    button.setFocusPainted(false);
-                    button.setOpaque(false);
-                    button.setContentAreaFilled(false);
-                    button.setBorderPainted(false);
-                }
+                    JButton absentBtn = new JButton("Absent");
+                    JButton presentBtn = new JButton("Present");
+                    JButton lateBtn = new JButton("Late");
 
-                buttonPanel.add(absentBtn);
-                buttonPanel.add(presentBtn);
-                buttonPanel.add(lateBtn);
+                    JButton[] buttons = {
+                        absentBtn, presentBtn, lateBtn
+                    };
 
-                Runnable updateRowColor = () -> {
-                    String currentStatus = statusMap.get(studentID);
-
-                    if ("Absent".equals(currentStatus)) {
-                        studentRow.setBackground(Color.RED);
-                        nameLabel.setForeground(Color.WHITE);
-
-                    } else if ("Present".equals(currentStatus)) {
-                        studentRow.setBackground(Color.GREEN);
-                        nameLabel.setForeground(Color.BLACK);
-
-                    } else if ("Late".equals(currentStatus)) {
-                        studentRow.setBackground(Color.ORANGE);
-                        nameLabel.setForeground(Color.BLACK);
+                    for (JButton button : buttons) {
+                        button.setFocusPainted(false);
+                        button.setOpaque(false);
+                        button.setContentAreaFilled(false);
+                        button.setBorderPainted(false);
                     }
 
-                    studentRow.repaint();
-                };
+                    buttonPanel.add(absentBtn);
+                    buttonPanel.add(presentBtn);
+                    buttonPanel.add(lateBtn);
 
-                absentBtn.addActionListener(e -> {
-                    statusMap.put(studentID, "Absent");
-                    updateStudentStatus(attendanceID, studentID, "Absent");
+                    Runnable updateRowColor = () -> {
+                        String currentStatus = statusMap.get(studentID);
+
+                        if ("Absent".equalsIgnoreCase(currentStatus)) {
+                            studentRow.setBackground(Color.RED);
+                            nameLabel.setForeground(Color.WHITE);
+
+                        } else if ("Present".equalsIgnoreCase(currentStatus)) {
+                            studentRow.setBackground(Color.GREEN);
+                            nameLabel.setForeground(Color.BLACK);
+
+                        } else if ("Late".equalsIgnoreCase(currentStatus)) {
+                            studentRow.setBackground(Color.ORANGE);
+                            nameLabel.setForeground(Color.BLACK);
+                        }
+
+                        studentRow.repaint();
+                    };
+
+                    absentBtn.addActionListener(e -> {
+                        updateStudentStatus(attendanceID, studentID, "Absent");
+                        statusMap.put(studentID, "Absent");
+                        updateRowColor.run();
+                    });
+
+                    presentBtn.addActionListener(e -> {
+                        updateStudentStatus(attendanceID, studentID, "Present");
+                        statusMap.put(studentID, "Present");
+                        updateRowColor.run();
+                    });
+
+                    lateBtn.addActionListener(e -> {
+                        updateStudentStatus(attendanceID, studentID, "Late");
+                        statusMap.put(studentID, "Late");
+                        updateRowColor.run();
+                    });
+
+                    studentRow.add(nameLabel, BorderLayout.WEST);
+                    studentRow.add(buttonPanel, BorderLayout.EAST);
+
                     updateRowColor.run();
-                });
 
-                presentBtn.addActionListener(e -> {
-                    statusMap.put(studentID, "Present");
-                    updateStudentStatus(attendanceID, studentID, "Present");
-                    updateRowColor.run();
-                });
-
-                lateBtn.addActionListener(e -> {
-                    statusMap.put(studentID, "Late");
-                    updateStudentStatus(attendanceID, studentID, "Late");
-                    updateRowColor.run();
-                });
-
-                studentRow.add(nameLabel, BorderLayout.WEST);
-                studentRow.add(buttonPanel, BorderLayout.EAST);
-
-                updateRowColor.run();
-
-                rowMap.put(studentID, studentRow);
-                studentListPanel.add(studentRow);
-            }
-
-            if (!found) {
-                JOptionPane.showMessageDialog(
-                        panel, "No students found for this attendance."
-                );
-                return panel;
+                    rowMap.put(studentID, studentRow);
+                    studentListPanel.add(studentRow);
+                }
             }
 
             String[] filterOptions = {
@@ -724,8 +778,6 @@ public class AttendanceOfficer extends User{
 
             JComboBox<String> filterBox = new JComboBox<>(filterOptions);
             JTextField searchField = new JTextField(15);
-
-            JButton searchBtn = new JButton("Search");
             JButton clearBtn = new JButton("Clear");
 
             JPanel searchPanel = new JPanel(new FlowLayout());
@@ -737,7 +789,10 @@ public class AttendanceOfficer extends User{
             searchPanel.add(clearBtn);
 
             Runnable filterStudents = () -> {
-                String keyword = searchField.getText().trim().toLowerCase();
+                String keyword = searchField.getText()
+                        .trim()
+                        .toLowerCase();
+
                 int selectedFilter = filterBox.getSelectedIndex();
 
                 for (String studentID : rowMap.keySet()) {
@@ -749,10 +804,13 @@ public class AttendanceOfficer extends User{
 
                     if (keyword.isEmpty()) {
                         matches = true;
+
                     } else if (selectedFilter == 1) {
                         matches = studentName.contains(keyword);
+
                     } else if (selectedFilter == 2) {
                         matches = studentID.toLowerCase().contains(keyword);
+
                     } else {
                         matches = studentName.contains(keyword)
                                 || studentID.toLowerCase().contains(keyword);
@@ -765,18 +823,30 @@ public class AttendanceOfficer extends User{
                 studentListPanel.repaint();
             };
 
-            searchField.addActionListener(e -> filterStudents.run());
+            searchField.getDocument().addDocumentListener(
+                    new javax.swing.event.DocumentListener() {
+                @Override
+                public void insertUpdate(javax.swing.event.DocumentEvent e) {
+                    filterStudents.run();
+                }
+
+                @Override
+                public void removeUpdate(javax.swing.event.DocumentEvent e) {
+                    filterStudents.run();
+                }
+
+                @Override
+                public void changedUpdate(javax.swing.event.DocumentEvent e) {
+                    filterStudents.run();
+                }
+            });
+
+            filterBox.addActionListener(e -> filterStudents.run());
 
             clearBtn.addActionListener(e -> {
                 searchField.setText("");
                 filterBox.setSelectedIndex(0);
-
-                for (JPanel studentRow : rowMap.values()) {
-                    studentRow.setVisible(true);
-                }
-
-                studentListPanel.revalidate();
-                studentListPanel.repaint();
+                filterStudents.run();
             });
 
             JScrollPane scrollPane = new JScrollPane(studentListPanel);
@@ -800,27 +870,31 @@ public class AttendanceOfficer extends User{
 
         } catch (IOException ex) {
             JOptionPane.showMessageDialog(
-                    panel, "Error: " + ex.getMessage()
+                    panel,
+                    "Error: " + ex.getMessage()
             );
         }
 
         return panel;
     }
 
-    
     private void updateStudentStatus(
             String attendanceID,
             String studentID,
             String newStatus) {
-
-        Path studentAttendancePath = Path.of("studentAttendance.txt");
+        Path studentAttendancePath = getDataFile("studentAttendance.txt");
 
         try {
+            if (Files.notExists(studentAttendancePath)) {
+                Files.createFile(studentAttendancePath);
+            }
+
             List<String> lines = Files.readAllLines(studentAttendancePath);
             List<String> updatedLines = new ArrayList<>();
 
-            for (String line : lines) {
+            boolean found = false;
 
+            for (String line : lines) {
                 if (line.trim().isEmpty()) {
                     continue;
                 }
@@ -828,19 +902,31 @@ public class AttendanceOfficer extends User{
                 String[] parts = line.split("\\|", -1);
 
                 if (parts.length >= 3
-                        && parts[0].equals(attendanceID)
-                        && parts[1].equals(studentID)) {
-
+                        && parts[0].trim().equals(attendanceID)
+                        && parts[1].trim().equals(studentID)) {
                     updatedLines.add(
                             attendanceID + "|" + studentID + "|" + newStatus
                     );
+
+                    found = true;
 
                 } else {
                     updatedLines.add(line);
                 }
             }
 
-            Files.write(studentAttendancePath, updatedLines);
+            if (!found) {
+                updatedLines.add(
+                        attendanceID + "|" + studentID + "|" + newStatus
+                );
+            }
+
+            Files.write(
+                    studentAttendancePath,
+                    updatedLines,
+                    StandardOpenOption.CREATE,
+                    StandardOpenOption.TRUNCATE_EXISTING
+            );
 
         } catch (IOException ex) {
             JOptionPane.showMessageDialog(
@@ -849,27 +935,61 @@ public class AttendanceOfficer extends User{
             );
         }
     }
-    
+
     public JPanel generateReportPanel(MainFrame mainFrame) {
+        checkAttendanceFile();
+        checkStudentAttendanceFile();
 
         JPanel panel = new JPanel(new BorderLayout(10, 10));
 
-        JLabel title = new JLabel("Attendance Report", JLabel.CENTER);
+        JLabel title = new JLabel("Attendance Report (By Class)", JLabel.CENTER);
         title.setFont(new Font("Arial", Font.BOLD, 22));
 
-        JTextField classField = new JTextField(10);
+        JComboBox<String> instructorBox = new JComboBox<>();
+        List<String> instructorIDs = new ArrayList<>();
+
+        instructorBox.addItem("All");
+        instructorIDs.add("");
+
+        try {
+            for (String line : Files.readAllLines(getDataFile("users.txt"))) {
+                if (line.trim().isEmpty()) {
+                    continue;
+                }
+
+                String[] parts = line.split("\\|", -1);
+
+                if (parts.length >= 6
+                        && parts[5].trim().equalsIgnoreCase("Instructor")) {
+                    instructorIDs.add(parts[0].trim());
+                    instructorBox.addItem(
+                            parts[0].trim() + " - " + parts[1].trim()
+                    );
+                }
+            }
+        } catch (IOException ex) {
+            JOptionPane.showMessageDialog(
+                    panel, "Error reading users file: " + ex.getMessage()
+            );
+        }
+
+        instructorBox.setEditable(true);
+        instructorBox.setPreferredSize(new Dimension(230, 28));
+
         JButton generateBtn = new JButton("Generate Report");
         JButton backBtn = new JButton("Back");
 
-        JPanel searchPanel = new JPanel(new FlowLayout());
-
-        searchPanel.add(new JLabel("Class ID:"));
-        searchPanel.add(classField);
-        searchPanel.add(generateBtn);
+        JPanel filterPanel = new JPanel(new FlowLayout());
+        filterPanel.add(new JLabel("Instructor (type to search):"));
+        filterPanel.add(instructorBox);
+        filterPanel.add(generateBtn);
 
         String[] columns = {
-            "Student ID",
-            "Student Name",
+            "Class ID",
+            "Class Name",
+            "Date",
+            "Instructor",
+            "Booked",
             "Present",
             "Absent",
             "Late"
@@ -883,114 +1003,118 @@ public class AttendanceOfficer extends User{
         };
 
         JTable table = new JTable(model);
-        table.setRowHeight(25);
+        table.setRowHeight(28);
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        table.getTableHeader().setReorderingAllowed(false);
 
         JScrollPane scrollPane = new JScrollPane(table);
 
+        JLabel totalClassesLabel = new JLabel("Total Classes: 0");
+        JLabel totalBookedLabel = new JLabel("Total Booked: 0");
         JLabel totalPresentLabel = new JLabel("Total Present: 0");
         JLabel totalAbsentLabel = new JLabel("Total Absent: 0");
         JLabel totalLateLabel = new JLabel("Total Late: 0");
 
         JPanel summaryPanel = new JPanel(new FlowLayout());
-
+        summaryPanel.add(totalClassesLabel);
+        summaryPanel.add(totalBookedLabel);
         summaryPanel.add(totalPresentLabel);
         summaryPanel.add(totalAbsentLabel);
         summaryPanel.add(totalLateLabel);
 
-        generateBtn.addActionListener(e -> {
+        Map<String, List<String[]>> detailMap = new HashMap<>();
 
-            String classID = classField.getText().trim();
-
-            if (classID.isEmpty()) {
-                JOptionPane.showMessageDialog(
-                        panel, "Please enter a Class ID."
-                );
-                return;
-            }
-
+        Runnable generateReport = () -> {
             model.setRowCount(0);
+            detailMap.clear();
 
             try {
+                Path schedulePath = getDataFile("schedules.txt");
+                Path bookingPath = getDataFile("bookings.txt");
+                Path usersPath = getDataFile("users.txt");
+                Path attendancePath = getDataFile("attendanceList.txt");
+                Path studentAttendancePath = getDataFile("studentAttendance.txt");
 
-                Path studentPath = Path.of("student.txt");
-                Path attendancePath = Path.of("attendanceList.txt");
-                Path studentAttendancePath = Path.of("studentAttendance.txt");
-
-                if (!Files.exists(studentPath)
+                if (!Files.exists(schedulePath)
+                        || !Files.exists(bookingPath)
+                        || !Files.exists(usersPath)
                         || !Files.exists(attendancePath)
                         || !Files.exists(studentAttendancePath)) {
-
                     JOptionPane.showMessageDialog(
                             panel, "Required file not found."
                     );
                     return;
                 }
 
-                // Student ID -> Student Name
-                Map<String, String> studentNames = new LinkedHashMap<>();
+                Map<String, String> studentNames = new HashMap<>();
+                Map<String, String> instructorNames = new HashMap<>();
 
-                // Attendance ID -> Class ID
-                Map<String, String> attendanceClasses = new HashMap<>();
-
-                // Student ID -> Status counts
-                Map<String, int[]> studentCounts = new LinkedHashMap<>();
-
-                // Read students belonging to selected class
-                List<String> studentLines =
-                        Files.readAllLines(studentPath);
-
-                for (String line : studentLines) {
-
+                for (String line : Files.readAllLines(usersPath)) {
                     if (line.trim().isEmpty()) {
                         continue;
                     }
 
                     String[] parts = line.split("\\|", -1);
 
-                    if (parts.length >= 4
-                            && parts[2].equalsIgnoreCase("Student")
-                            && parts[3].equalsIgnoreCase(classID)) {
+                    if (parts.length < 6) {
+                        continue;
+                    }
 
-                        studentNames.put(parts[0], parts[1]);
+                    String role = parts[5].trim();
 
-                        // Index 0 = Present
-                        // Index 1 = Absent
-                        // Index 2 = Late
-                        studentCounts.put(parts[0], new int[3]);
+                    if (role.equalsIgnoreCase("Student")) {
+                        studentNames.put(parts[0].trim(), parts[1].trim());
+
+                    } else if (role.equalsIgnoreCase("Instructor")) {
+                        instructorNames.put(parts[0].trim(), parts[1].trim());
                     }
                 }
 
-                if (studentNames.isEmpty()) {
-                    JOptionPane.showMessageDialog(
-                            panel, "No students found in this class."
-                    );
-                    return;
-                }
+                Map<String, Set<String>> classBookings = new HashMap<>();
 
-                List<String> attendanceLines =
-                        Files.readAllLines(attendancePath);
-
-                for (String line : attendanceLines) {
-
+                for (String line : Files.readAllLines(bookingPath)) {
                     if (line.trim().isEmpty()) {
                         continue;
                     }
 
                     String[] parts = line.split("\\|", -1);
 
-                    if (parts.length >= 2
-                            && parts[1].equalsIgnoreCase(classID)) {
+                    if (parts.length < 9) {
+                        continue;
+                    }
 
-                        attendanceClasses.put(parts[0], parts[1]);
+                    if (!parts[parts.length - 1].trim()
+                            .equalsIgnoreCase("Booked")) {
+                        continue;
+                    }
+
+                    classBookings
+                            .computeIfAbsent(
+                                    parts[2].trim(),
+                                    k -> new LinkedHashSet<>())
+                            .add(parts[1].trim());
+                }
+
+                Map<String, String> classAttendance = new HashMap<>();
+
+                for (String line : Files.readAllLines(attendancePath)) {
+                    if (line.trim().isEmpty()) {
+                        continue;
+                    }
+
+                    String[] parts = line.split("\\|", -1);
+
+                    if (parts.length >= 2) {
+                        classAttendance.putIfAbsent(
+                                parts[1].trim(), parts[0].trim()
+                        );
                     }
                 }
 
-                // Read individual attendance statuses
-                List<String> studentAttendanceLines =
-                        Files.readAllLines(studentAttendancePath);
+                Map<String, Map<String, String>> attendanceStatus =
+                        new HashMap<>();
 
-                for (String line : studentAttendanceLines) {
-
+                for (String line : Files.readAllLines(studentAttendancePath)) {
                     if (line.trim().isEmpty()) {
                         continue;
                     }
@@ -1001,73 +1125,218 @@ public class AttendanceOfficer extends User{
                         continue;
                     }
 
-                    String attendanceID = parts[0];
-                    String studentID = parts[1];
-                    String status = parts[2];
-
-                    // Only count records from selected class
-                    if (!attendanceClasses.containsKey(attendanceID)) {
-                        continue;
-                    }
-
-                    // Only count students in selected class
-                    if (!studentCounts.containsKey(studentID)) {
-                        continue;
-                    }
-
-                    int[] counts = studentCounts.get(studentID);
-
-                    if (status.equalsIgnoreCase("Present")) {
-                        counts[0]++;
-
-                    } else if (status.equalsIgnoreCase("Absent")) {
-                        counts[1]++;
-
-                    } else if (status.equalsIgnoreCase("Late")) {
-                        counts[2]++;
-                    }
+                    attendanceStatus
+                            .computeIfAbsent(
+                                    parts[0].trim(),
+                                    k -> new HashMap<>())
+                            .put(parts[1].trim(), parts[2].trim());
                 }
 
+                Object typedItem = instructorBox.getEditor().getItem();
+
+                String instructorKeyword = typedItem == null
+                        ? ""
+                        : typedItem.toString().trim().toLowerCase();
+
+                if (instructorKeyword.equals("all")) {
+                    instructorKeyword = "";
+                }
+
+                int totalClasses = 0;
+                int totalBooked = 0;
                 int totalPresent = 0;
                 int totalAbsent = 0;
                 int totalLate = 0;
 
-                for (String studentID : studentNames.keySet()) {
+                for (String line : Files.readAllLines(schedulePath)) {
+                    if (line.trim().isEmpty()) {
+                        continue;
+                    }
 
-                    String studentName = studentNames.get(studentID);
-                    int[] counts = studentCounts.get(studentID);
+                    String[] parts = line.split("\\|", -1);
+
+                    if (parts.length < 10) {
+                        continue;
+                    }
+
+                    String classID = parts[0].trim();
+                    String className = parts[1].trim();
+                    String date = parts[3].trim();
+                    String status = parts[6].trim();
+                    String instructorID = parts[9].trim();
+
+                    if (status.equalsIgnoreCase("Cancelled")) {
+                        continue;
+                    }
+
+                    String instructorName = instructorNames.getOrDefault(
+                            instructorID, instructorID
+                    );
+
+                    if (!instructorKeyword.isEmpty()) {
+                        String searchText = (instructorID + " - "
+                                + instructorName).toLowerCase();
+
+                        if (!searchText.contains(instructorKeyword)) {
+                            continue;
+                        }
+                    }
+
+                    String attendanceID = classAttendance.get(classID);
+
+                    Map<String, String> statuses = attendanceID == null
+                            ? null
+                            : attendanceStatus.get(attendanceID);
+
+                    int present = 0;
+                    int absent = 0;
+                    int late = 0;
+
+                    List<String[]> details = new ArrayList<>();
+
+                    Set<String> booked = classBookings.getOrDefault(
+                            classID, new LinkedHashSet<>()
+                    );
+
+                    for (String studentID : booked) {
+                        if (!studentNames.containsKey(studentID)) {
+                            continue;
+                        }
+
+                        String studentStatus = statuses == null
+                                ? "Absent"
+                                : statuses.getOrDefault(studentID, "Absent");
+
+                        if (studentStatus.equalsIgnoreCase("Present")) {
+                            studentStatus = "Present";
+                            present++;
+
+                        } else if (studentStatus.equalsIgnoreCase("Late")) {
+                            studentStatus = "Late";
+                            late++;
+
+                        } else {
+                            studentStatus = "Absent";
+                            absent++;
+                        }
+
+                        details.add(new String[]{
+                            studentID,
+                            studentNames.get(studentID),
+                            studentStatus
+                        });
+                    }
+
+                    int bookedCount = details.size();
 
                     model.addRow(new Object[]{
-                        studentID,
-                        studentName,
-                        counts[0],
-                        counts[1],
-                        counts[2]
+                        classID,
+                        className,
+                        date,
+                        instructorName,
+                        bookedCount,
+                        present,
+                        absent,
+                        late
                     });
 
-                    totalPresent += counts[0];
-                    totalAbsent += counts[1];
-                    totalLate += counts[2];
+                    detailMap.put(classID, details);
+
+                    totalClasses++;
+                    totalBooked += bookedCount;
+                    totalPresent += present;
+                    totalAbsent += absent;
+                    totalLate += late;
                 }
 
-                // Update summary
-                totalPresentLabel.setText(
-                        "Total Present: " + totalPresent
-                );
-
-                totalAbsentLabel.setText(
-                        "Total Absent: " + totalAbsent
-                );
-
-                totalLateLabel.setText(
-                        "Total Late: " + totalLate
-                );
+                totalClassesLabel.setText("Total Classes: " + totalClasses);
+                totalBookedLabel.setText("Total Booked: " + totalBooked);
+                totalPresentLabel.setText("Total Present: " + totalPresent);
+                totalAbsentLabel.setText("Total Absent: " + totalAbsent);
+                totalLateLabel.setText("Total Late: " + totalLate);
 
             } catch (IOException ex) {
-
                 JOptionPane.showMessageDialog(
                         panel, "Error: " + ex.getMessage()
                 );
+            }
+        };
+
+        generateBtn.addActionListener(e -> generateReport.run());
+
+        JTextField instructorEditor =
+                (JTextField) instructorBox.getEditor().getEditorComponent();
+
+        instructorEditor.getDocument().addDocumentListener(
+                new javax.swing.event.DocumentListener() {
+            @Override
+            public void insertUpdate(javax.swing.event.DocumentEvent e) {
+                generateReport.run();
+            }
+
+            @Override
+            public void removeUpdate(javax.swing.event.DocumentEvent e) {
+                generateReport.run();
+            }
+
+            @Override
+            public void changedUpdate(javax.swing.event.DocumentEvent e) {
+                generateReport.run();
+            }
+        });
+
+        table.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (e.getClickCount() == 2
+                        && SwingUtilities.isLeftMouseButton(e)) {
+                    int selectedRow = table.rowAtPoint(e.getPoint());
+
+                    if (selectedRow == -1) {
+                        return;
+                    }
+
+                    String classID = model.getValueAt(selectedRow, 0).toString();
+                    String className = model.getValueAt(selectedRow, 1).toString();
+
+                    List<String[]> details = detailMap.get(classID);
+
+                    if (details == null || details.isEmpty()) {
+                        JOptionPane.showMessageDialog(
+                                panel, "No booked students for this class."
+                        );
+                        return;
+                    }
+
+                    String[] detailColumns = {
+                        "Student ID", "Student Name", "Status"
+                    };
+
+                    DefaultTableModel detailModel =
+                            new DefaultTableModel(detailColumns, 0) {
+                        @Override
+                        public boolean isCellEditable(int row, int column) {
+                            return false;
+                        }
+                    };
+
+                    for (String[] row : details) {
+                        detailModel.addRow(row);
+                    }
+
+                    JTable detailTable = new JTable(detailModel);
+                    detailTable.setRowHeight(25);
+
+                    JScrollPane detailScroll = new JScrollPane(detailTable);
+                    detailScroll.setPreferredSize(new Dimension(450, 250));
+
+                    JOptionPane.showMessageDialog(
+                            panel,
+                            detailScroll,
+                            classID + " - " + className,
+                            JOptionPane.PLAIN_MESSAGE
+                    );
+                }
             }
         });
 
@@ -1079,8 +1348,7 @@ public class AttendanceOfficer extends User{
         bottomPanel.add(backBtn);
 
         JPanel contentPanel = new JPanel(new BorderLayout(5, 5));
-
-        contentPanel.add(searchPanel, BorderLayout.NORTH);
+        contentPanel.add(filterPanel, BorderLayout.NORTH);
         contentPanel.add(scrollPane, BorderLayout.CENTER);
         contentPanel.add(summaryPanel, BorderLayout.SOUTH);
 
@@ -1088,6 +1356,8 @@ public class AttendanceOfficer extends User{
         panel.add(contentPanel, BorderLayout.CENTER);
         panel.add(bottomPanel, BorderLayout.SOUTH);
 
+        generateReport.run();
+
         return panel;
     }
-}   
+}
