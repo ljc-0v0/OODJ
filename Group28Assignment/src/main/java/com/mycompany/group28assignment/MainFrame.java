@@ -399,22 +399,14 @@ public class MainFrame extends JFrame {
         cards.show(container, name);
     }
 
-    private void logout() {
-
-        int answer = JOptionPane.showConfirmDialog(
-            this,
-            "Are you sure you want to log out?",
-            "Log Out",
-            JOptionPane.YES_NO_OPTION
-        );
-
-        if (answer == JOptionPane.YES_OPTION) {
+    private JButton logoutBtn(){
+        JButton logoutBtn = new JButton("Logout");
+        logoutBtn.addActionListener(e -> {
+            this.currentUser = null;
             dispose();
-
-            SwingUtilities.invokeLater(() ->
-                Group28Assignment.main(new String[0])
-            );
-        }
+            login();
+        });
+        return logoutBtn;
     }
 
     public void refresh(String name, Supplier<JPanel> builder) {
