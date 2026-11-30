@@ -261,7 +261,7 @@ public class MainFrame extends JFrame {
         JPanel panel = new JPanel(new GridLayout(3,3,8,8));
         JButton viewBtn = new JButton("View Attendance Records");
         JButton reportBtn = new JButton("Generate Attendance Report");
-        JButton logoutBtn = new JButton("Log Out");;
+        JButton logoutBtn = logoutBtn();
         
         viewBtn.addActionListener(e -> {
             showPanel("viewClass");
@@ -269,9 +269,7 @@ public class MainFrame extends JFrame {
         reportBtn.addActionListener(e -> {
             showPanel("GenerateReport");
         });
-        logoutBtn.addActionListener(e -> {
-            logout();;
-        });
+
         
         panel.add(viewBtn);
         panel.add(reportBtn);
