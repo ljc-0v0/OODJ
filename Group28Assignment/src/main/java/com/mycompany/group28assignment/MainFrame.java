@@ -261,7 +261,7 @@ public class MainFrame extends JFrame {
         JPanel panel = new JPanel(new GridLayout(3,3,8,8));
         JButton viewBtn = new JButton("View Attendance Records");
         JButton reportBtn = new JButton("Generate Attendance Report");
-        JButton logoutBtn = logoutBtn();
+        JButton logoutBtn = new JButton("Log Out");;
         
         viewBtn.addActionListener(e -> {
             showPanel("viewClass");
