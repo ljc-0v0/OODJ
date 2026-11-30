@@ -1,6 +1,6 @@
 
 package com.mycompany.group28assignment;
-
+import static com.mycompany.group28assignment.Group28Assignment.login;
 import javax.swing.*;
 import java.awt.*;
 import java.util.*;
