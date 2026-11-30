@@ -270,7 +270,7 @@ public class MainFrame extends JFrame {
             showPanel("GenerateReport");
         });
         logoutBtn.addActionListener(e -> {
-            showPanel("CreateManager");
+            logout();;
         });
         
         panel.add(viewBtn);
