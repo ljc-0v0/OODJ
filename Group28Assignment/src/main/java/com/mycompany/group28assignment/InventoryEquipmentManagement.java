@@ -13,9 +13,11 @@ import javax.swing.table.DefaultTableCellRenderer;
 
 public class InventoryEquipmentManagement extends User{
     private MainFrame mainFrame;
+    private String currentUserID;
     
     public InventoryEquipmentManagement(String userID) {
     super(userID);
+    this.currentUserID = userID;
 
     try {
         List<String> lines = Files.readAllLines(Path.of("users.txt"));
@@ -495,7 +497,7 @@ public class InventoryEquipmentManagement extends User{
             cmbStatus.setSelectedItem(selectedEquipment.status);
             cmbLocation.setSelectedItem(selectedEquipment.location);
             txtUpdatedDate.setText(selectedEquipment.updatedDate);
-            txtAddedBy.setText(userName);
+            txtAddedBy.setText(getUsernameById(selectedEquipment.addedBy));
 
         } else {
             selectedEquipment = null;
@@ -769,7 +771,7 @@ public class InventoryEquipmentManagement extends User{
                     cmbStatus.getSelectedItem().toString(),
                     cmbLocation.getSelectedItem().toString(),
                     LocalDate.now().toString(),
-                    userName
+                    currentUserID
             );
 
             equipmentList.add(item);
@@ -828,7 +830,7 @@ public class InventoryEquipmentManagement extends User{
             item.status,
             item.location,
             item.updatedDate,
-            item.addedBy
+            getUsernameById(item.addedBy)
         });
     }
 
@@ -1065,7 +1067,6 @@ public class InventoryEquipmentManagement extends User{
         selectedEquipment.status = cmbStatus.getSelectedItem().toString();
         selectedEquipment.location = cmbLocation.getSelectedItem().toString();
         selectedEquipment.updatedDate = LocalDate.now().toString();
-        selectedEquipment.addedBy = userName;
 
         if (saveToFile()) {
 
@@ -1189,6 +1190,34 @@ public class InventoryEquipmentManagement extends User{
         cmbLocation.setSelectedIndex(0);
         txtUpdatedDate.setText(LocalDate.now().toString());
         txtAddedBy.setText(userName);
+    }
+
+    private String getUsernameById(String id) {
+
+        if (id == null || id.trim().isEmpty()) {
+            return "";
+        }
+
+        try {
+            List<String> lines = Files.readAllLines(
+                    Path.of("users.txt"),
+                    StandardCharsets.UTF_8
+            );
+
+            for (String line : lines) {
+                String[] parts = line.split("\\|", -1);
+
+                if (parts.length >= 2
+                        && id.trim().equals(parts[0].trim())) {
+
+                    return parts[1].trim();
+                }
+            }
+
+        } catch (IOException ex) {
+            ex.printStackTrace();
+        }
+        return id;
     }
 
     private void loadFromFile() {
