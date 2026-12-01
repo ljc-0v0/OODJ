@@ -744,7 +744,12 @@ public class EquipmentInventoryStockReport extends JPanel {
             if (activeStatusFilter.isEmpty()
                     || status.equalsIgnoreCase(activeStatusFilter)) {
 
-                detailModel.addRow(record);
+                Object[] displayRecord = record.clone();
+
+                displayRecord[8] =
+                        getUsernameById(record[8].toString());
+
+                detailModel.addRow(displayRecord);
             }
         }
 
@@ -772,5 +777,36 @@ public class EquipmentInventoryStockReport extends JPanel {
         lblUnavailable.setText(
                 String.valueOf(unavailable)
         );
+    }
+    
+    private String getUsernameById(String id) {
+
+        if (id == null || id.trim().isEmpty()) {
+            return "";
+        }
+
+        try {
+
+            java.util.List<String> lines = Files.readAllLines(
+                    Paths.get("users.txt"),
+                    StandardCharsets.UTF_8
+            );
+
+            for (String line : lines) {
+
+                String[] parts = line.split("\\|", -1);
+
+                if (parts.length >= 2
+                        && id.trim().equals(parts[0].trim())) {
+
+                    return parts[1].trim();
+                }
+            }
+
+        } catch (IOException ex) {
+            ex.printStackTrace();
+        }
+
+        return id;
     }
 }
