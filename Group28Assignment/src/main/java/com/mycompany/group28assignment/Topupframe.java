@@ -15,10 +15,18 @@ import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
+import java.awt.Component;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import javax.swing.JOptionPane;
+import javax.swing.JTable;
+import javax.swing.table.DefaultTableCellRenderer;
 
 public class Topupframe extends javax.swing.JFrame {
 
-    private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(Topupframe.class.getName());
+private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(Topupframe.class.getName());
 
 private static final String BALANCE_FILE = "data/databalance.txt";
 private static final String PAYMENT_FILE = "data/datapayment.txt"; 
@@ -27,6 +35,8 @@ private final String studentID;
 public Topupframe(String studentID) {
     this.studentID = studentID;
     initComponents();
+    tblHistory.setDefaultEditor(Object.class, null); // 加这一行禁止编辑
+    setupReceiptView();
 
     // 关闭窗口时只关这一页，不退出整个程序
     setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
@@ -42,7 +52,7 @@ public Topupframe(String studentID) {
 
     initTopUpPage();
 }
-private void initTopUpPage() {
+    private void initTopUpPage() {
     if (txtBalance != null) {
         txtBalance.setEditable(false);
     }
@@ -152,7 +162,7 @@ private String generateNextRecordID() {
             logger.log(java.util.logging.Level.WARNING, "Failed to read record IDs", e);
         }
     }
-    return String.format("T%03d", max + 1);
+    return String.format("T%07d", max + 1);
 }
 
 private void recordTopUpTransaction(double amount) {
@@ -184,22 +194,121 @@ private void loadTransactionHistory() {
         return;
     }
 
+    java.util.List<Object[]> rows = new java.util.ArrayList<>();
+    java.time.format.DateTimeFormatter txFmt =
+            java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
     try (BufferedReader br = new BufferedReader(new FileReader(file))) {
         String line;
         while ((line = br.readLine()) != null) {
-    if (line.trim().isEmpty()) continue;
-    String[] parts = line.split("\\|");
-    if (parts.length >= 5 && parts[1].trim().equals(studentID)) {
-        model.addRow(new Object[]{
-            parts[0].trim(), parts[2].trim(), parts[3].trim(), parts[4].trim()
-        });
-    }
-}
+            if (line.trim().isEmpty()) continue;
+            String[] parts = line.split("\\|");
+            if (parts.length >= 5 && parts[1].trim().equals(studentID)) {
+                rows.add(new Object[]{
+                    parts[0].trim(), parts[2].trim(), parts[3].trim(), parts[4].trim()
+                });
+            }
+        }
     } catch (IOException e) {
         logger.log(java.util.logging.Level.WARNING, "Failed to load transaction history", e);
+        return;
+    }
+
+rows.sort((a, b) -> {
+        String idA = a[0] != null ? a[0].toString().trim() : "";
+        String idB = b[0] != null ? b[0].toString().trim() : "";
+        return idB.compareToIgnoreCase(idA); // RecordID 从大到小（T000046 -> T000045 -> T000044）
+    });
+
+    for (Object[] row : rows) {
+        model.addRow(row);
     }
 }
+// Turns "Payment Chinese (C000007)" into "Chinese", while keeping "Refund - ..." as-is
+private String toSubject(String full) {
+    if (full == null) {
+        return "";
+    }
+    String text = full.trim();
 
+    if (text.toLowerCase(Locale.ROOT).startsWith("refund")) {
+        return text;
+    }
+
+    Matcher pay = Pattern.compile("^Payment\\s+(.+?)\\s*\\(.*\\)\\s*$", Pattern.CASE_INSENSITIVE).matcher(text);
+    if (pay.matches()) {
+        return pay.group(1).trim();
+    }
+
+    return text;
+}
+private void setupReceiptView() {
+    DefaultTableCellRenderer rowRenderer = new DefaultTableCellRenderer() {
+        @Override
+        public Component getTableCellRendererComponent(JTable table, Object value,
+                boolean isSelected, boolean hasFocus, int row, int column) {
+
+            Object displayValue = value;
+            if (column == 3) {
+                displayValue = toSubject(value == null ? "" : value.toString());
+            }
+
+            Component c = super.getTableCellRendererComponent(
+                    table, displayValue, isSelected, false, row, column);
+
+            int modelRow = table.convertRowIndexToModel(row);
+            Object amountObj = table.getModel().getValueAt(modelRow, 2);
+            String amountText = amountObj == null ? "" : amountObj.toString().trim();
+
+            if (isSelected) {
+                c.setBackground(table.getSelectionBackground());
+                c.setForeground(table.getSelectionForeground());
+            } else if (amountText.startsWith("+")) {
+                c.setBackground(new Color(232, 248, 236));
+                c.setForeground(column == 2 ? new Color(0, 135, 45) : Color.BLACK);
+            } else if (amountText.startsWith("-")) {
+                c.setBackground(new Color(253, 234, 234));
+                c.setForeground(column == 2 ? new Color(185, 25, 25) : Color.BLACK);
+            } else {
+                c.setBackground(Color.WHITE);
+                c.setForeground(Color.BLACK);
+            }
+            return c;
+        }
+    };
+
+    for (int i = 0; i < tblHistory.getColumnCount(); i++) {
+        tblHistory.getColumnModel().getColumn(i).setCellRenderer(rowRenderer);
+    }
+
+    tblHistory.addMouseListener(new MouseAdapter() {
+        @Override
+        public void mouseClicked(MouseEvent e) {
+            if (e.getClickCount() == 2 && tblHistory.getSelectedRow() >= 0) {
+                showReceipt();
+            }
+        }
+    });
+}
+
+private void showReceipt() {
+    int row = tblHistory.convertRowIndexToModel(tblHistory.getSelectedRow());
+    Object[] v = new Object[4];
+    for (int i = 0; i < 4; i++) {
+        v[i] = tblHistory.getModel().getValueAt(row, i);
+    }
+
+    String receipt = String.format(
+            "========== RECEIPT ==========%n"
+          + "Record ID   : %s%n"
+          + "Date/Time   : %s%n"
+          + "Amount      : %s%n"
+          + "Description : %s%n"
+          + "=============================",
+            v[0], v[1], v[2], v[3]);
+
+    JOptionPane.showMessageDialog(this, receipt, "Receipt", JOptionPane.INFORMATION_MESSAGE);
+}
 
 
     /**
@@ -218,7 +327,7 @@ private void loadTransactionHistory() {
     private void btnBackActionPerformed(java.awt.event.ActionEvent evt) {
         this.dispose();
     }
-    // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
+    // <editor-fold defaultstate="collapsed" desc="Generated Code">                          
     private void initComponents() {
 
         lblTopUp = new javax.swing.JLabel();
@@ -315,12 +424,12 @@ private void loadTransactionHistory() {
         );
 
         pack();
-    }// </editor-fold>//GEN-END:initComponents
+    }// </editor-fold>                        
 
-    private void btnTopUpEWalletActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnTopUpEWalletActionPerformed
+    private void btnTopUpEWalletActionPerformed(java.awt.event.ActionEvent evt) {                                                
         // TODO add your handling code here:
         handleTopUpEWallet();
-    }//GEN-LAST:event_btnTopUpEWalletActionPerformed
+    }                                               
 
     /**
      * @param args the command line arguments
@@ -341,7 +450,7 @@ private void loadTransactionHistory() {
        java.awt.EventQueue.invokeLater(() -> new Topupframe("S00001").setVisible(true));
     }
 
-    // Variables declaration - do not modify//GEN-BEGIN:variables
+    // Variables declaration - do not modify                     
     private javax.swing.JButton btnBack;
     private javax.swing.JButton btnRefresh;
     private javax.swing.JButton btnTopUpEWallet;
@@ -351,5 +460,5 @@ private void loadTransactionHistory() {
     private javax.swing.JLabel lblTopUp;
     private javax.swing.JTable tblHistory;
     private javax.swing.JTextField txtBalance;
-    // End of variables declaration//GEN-END:variables
+    // End of variables declaration                   
 }
