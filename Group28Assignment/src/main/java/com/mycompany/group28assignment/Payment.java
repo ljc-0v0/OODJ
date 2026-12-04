@@ -1,465 +1,230 @@
 /*
  * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JFrame.java to edit this template
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
  */
 package com.mycompany.group28assignment;
 
 import java.awt.*;
 import java.io.*;
-import java.net.URL;
 import java.nio.file.Files;
-import java.util.ArrayList;
-import java.util.List;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import javax.swing.*;
-import javax.swing.table.DefaultTableModel;
-import java.awt.Component;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-import javax.swing.JOptionPane;
-import javax.swing.JTable;
-import javax.swing.table.DefaultTableCellRenderer;
 
-public class Topupframe extends javax.swing.JFrame {
+public class Payment extends JFrame {
 
-private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(Topupframe.class.getName());
+    private static final String BALANCE_FILE = "data/databalance.txt";
+    private static final String PAYMENT_FILE = "data/datapayment.txt";
+  private final double fee;
 
-private static final String BALANCE_FILE = "data/databalance.txt";
-private static final String PAYMENT_FILE = "data/datapayment.txt"; 
-private final String studentID;
+    private final String studentID;
+    private final String bookingID;
 
-public Topupframe(String studentID) {
+    private JTextField txtclass, txtinstructor, txtdatetime, txtfee;
+    private JTextField txtBalancebefore, txtBalanceafter;
+    private JButton btnPay;
+
+    public Payment() {
+    this("S00001", "BK000", "Yoga", "Coach Ali", "2026-11-25", "10:00 AM", 30.00);
+}
+   public Payment(String studentID, String bookingID, String className,
+               String instructor, String date, String time) {
+    this(studentID, bookingID, className, instructor, date, time, 30.00);
+}
+
+public Payment(String studentID, String bookingID, String className,
+               String instructor, String date, String time, double fee) {
     this.studentID = studentID;
+    this.bookingID = bookingID;
+    this.fee = fee;
     initComponents();
-    tblHistory.setDefaultEditor(Object.class, null); // 加这一行禁止编辑
-    setupReceiptView();
 
-    // 关闭窗口时只关这一页，不退出整个程序
-    setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-
-    // Back 回到学生主页（MainFrame 一直开着）
-    btnBack.addActionListener(e -> dispose());
-
-    // Refresh 刷新余额和记录
-    btnRefresh.addActionListener(e -> {
-        refreshBalanceDisplay();
-        loadTransactionHistory();
-    });
-
-    initTopUpPage();
+    txtclass.setText(className);
+    txtinstructor.setText(instructor);
+    txtdatetime.setText(date + " " + time);
+    txtfee.setText(String.format(Locale.US, "RM%.2f", fee));
+    refreshBalanceFields();
 }
-    private void initTopUpPage() {
-    if (txtBalance != null) {
-        txtBalance.setEditable(false);
-    }
-    refreshBalanceDisplay();
-    loadTransactionHistory();
+private Runnable onSuccess;
+
+public void setOnSuccess(Runnable onSuccess) {
+    this.onSuccess = onSuccess;
 }
-private double getCurrentBalance() {
-    File file = new File(BALANCE_FILE);
-    if (!file.exists()) {
-        return 0.0;
-    }
-    try (BufferedReader br = new BufferedReader(new FileReader(file))) {
-        String line;
-        while ((line = br.readLine()) != null) {
-            String[] p = line.split("\\|");
-            if (p.length >= 2 && p[0].trim().equals(studentID)) {
-                return Double.parseDouble(p[1].trim());
-            }
+    private void initComponents() {
+        setTitle("Payment");
+        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        setLayout(new BorderLayout(10, 10));
+
+        JLabel title = new JLabel("Payments", SwingConstants.CENTER);
+        title.setFont(new Font("SansSerif", Font.BOLD, 18));
+        add(title, BorderLayout.NORTH);
+
+        txtclass = new JTextField(15);
+        txtinstructor = new JTextField(15);
+        txtdatetime = new JTextField(15);
+        txtfee = new JTextField(15);
+        txtBalancebefore = new JTextField(15);
+        txtBalanceafter = new JTextField(15);
+        for (JTextField t : new JTextField[]{txtclass, txtinstructor, txtdatetime,
+                txtfee, txtBalancebefore, txtBalanceafter}) {
+            t.setEditable(false);
         }
-    } catch (Exception e) {
-        logger.log(java.util.logging.Level.WARNING, "Failed to read balance", e);
+
+        JPanel form = new JPanel(new GridLayout(0, 2, 8, 8));
+        form.setBorder(BorderFactory.createEmptyBorder(10, 20, 10, 20));
+        form.add(new JLabel("Class:"));            form.add(txtclass);
+        form.add(new JLabel("Instructor:"));       form.add(txtinstructor);
+        form.add(new JLabel("Date/Time:"));        form.add(txtdatetime);
+        form.add(new JLabel("Fee:"));              form.add(txtfee);
+        form.add(new JLabel("Balance (before):")); form.add(txtBalancebefore);
+        form.add(new JLabel("Balance (after):"));  form.add(txtBalanceafter);
+        add(form, BorderLayout.CENTER);
+
+        JLabel note = new JLabel("Note: No refund after payment.", SwingConstants.CENTER);
+        btnPay = new JButton("PayNow");
+        btnPay.addActionListener(e -> payNow());
+        JPanel bottom = new JPanel(new GridLayout(0, 1, 5, 5));
+        bottom.setBorder(BorderFactory.createEmptyBorder(0, 60, 10, 60));
+        bottom.add(note);
+        bottom.add(btnPay);
+        add(bottom, BorderLayout.SOUTH);
+
+        pack();
+        setLocationRelativeTo(null);
     }
-    return 0.0;
+
+    private void refreshBalanceFields() {
+        double before = getCurrentBalance();
+        txtBalancebefore.setText(String.format(Locale.US, "RM%.2f", before));
+        txtBalanceafter.setText(String.format(Locale.US, "RM%.2f", before - this.fee));
+    }
+
+    private void payNow() {
+        double balance = getCurrentBalance();
+
+        if (balance < fee) {
+            int open = JOptionPane.showConfirmDialog(this,
+                    String.format(Locale.US, "Insufficient balance (RM%.2f).\nOpen Top Up page now?", balance),
+                    "Insufficient balance", JOptionPane.YES_NO_OPTION);
+            if (open == JOptionPane.YES_OPTION) {
+                Topupframe page = new Topupframe(studentID);
+                page.setLocationRelativeTo(null);
+                page.setVisible(true);
+            }
+            return;
+        }
+
+        int confirm = JOptionPane.showConfirmDialog(this,
+                String.format(Locale.US, "Confirm payment of RM%.2f?", fee),
+                "Payment Confirmation", JOptionPane.YES_NO_OPTION);
+        if (confirm != JOptionPane.YES_OPTION) {
+            return;
+        }
+
+        saveBalance(balance - this.fee);
+        recordPayment();
+        refreshBalanceFields();
+        
+        if (onSuccess != null) {
+    onSuccess.run();
 }
 
-private void saveBalance(double balance) {
-    try {
+        JOptionPane.showMessageDialog(this, "Payment Successful!");
+        dispose();
+    }
+
+    private double getCurrentBalance() {
         File file = new File(BALANCE_FILE);
-        if (file.getParentFile() != null && !file.getParentFile().exists()) {
-            file.getParentFile().mkdirs();
+        if (!file.exists()) {
+            return 0.0;
         }
-        String newLine = studentID + "|" + String.format(Locale.US, "%.2f", Math.max(0.0, balance));
-        List<String> lines = new ArrayList<>();
-        boolean found = false;
-        if (file.exists()) {
-            for (String line : Files.readAllLines(file.toPath())) {
-                if (line.isBlank()) continue;
-                if (line.split("\\|")[0].trim().equals(studentID)) {
-                    lines.add(newLine);
-                    found = true;
-                } else {
-                    lines.add(line);
-                }
-            }
-        }
-        if (!found) {
-            lines.add(newLine);
-        }
-        Files.write(file.toPath(), lines);
-    } catch (IOException e) {
-        e.printStackTrace();
-        JOptionPane.showMessageDialog(this, "Failed to save balance.");
-    }
-}
-    
-
-private void refreshBalanceDisplay() {
-    if (txtBalance != null) {
-        txtBalance.setText(String.format(Locale.US, "RM%.2f", getCurrentBalance()));
-    }
-}
-
-private void handleTopUpEWallet(){
-    String input = JOptionPane.showInputDialog(this,
-            "Enter Top Up Amount (RM):", "Top Up", JOptionPane.PLAIN_MESSAGE);
-    if (input == null) {
-        return;
-    }
-
-    double amount;
-    try {
-        amount = Double.parseDouble(input.trim());
-    } catch (NumberFormatException ex) {
-        JOptionPane.showMessageDialog(this, "Please enter a valid number.");
-        return;
-    }
-
-    if (!(amount > 0) || Double.isInfinite(amount)) {
-        JOptionPane.showMessageDialog(this, "Amount must be greater than 0.");
-        return;
-    }
-
-    double newBalance = getCurrentBalance() + amount;
-    saveBalance(newBalance);
-    recordTopUpTransaction(amount);
-
-    refreshBalanceDisplay();
-    loadTransactionHistory();
-
-    JOptionPane.showMessageDialog(this, String.format(Locale.US,
-            "Top up successful!\nAmount: RM%.2f\nCurrent Balance: RM%.2f", amount, newBalance));
-}
-
-private String generateNextRecordID() {
-    int max = 0;
-    File file = new File(PAYMENT_FILE);
-    if (file.exists()) {
         try (BufferedReader br = new BufferedReader(new FileReader(file))) {
             String line;
             while ((line = br.readLine()) != null) {
-                String id = line.split("\\|")[0].trim();
-                if (id.matches("T\\d+")) {
-                    max = Math.max(max, Integer.parseInt(id.substring(1)));
+                String[] p = line.split("\\|");
+                if (p.length >= 2 && p[0].trim().equals(studentID)) {
+                    return Double.parseDouble(p[1].trim());
                 }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return 0.0;
+    }
+
+    private void saveBalance(double balance) {
+        try {
+            File file = new File(BALANCE_FILE);
+            if (file.getParentFile() != null && !file.getParentFile().exists()) {
+                file.getParentFile().mkdirs();
+            }
+            String newLine = studentID + "|" + String.format(Locale.US, "%.2f", Math.max(0.0, balance));
+            List<String> lines = new ArrayList<>();
+            boolean found = false;
+            if (file.exists()) {
+                for (String line : Files.readAllLines(file.toPath())) {
+                    if (line.isBlank()) continue;
+                    if (line.split("\\|")[0].trim().equals(studentID)) {
+                        lines.add(newLine);
+                        found = true;
+                    } else {
+                        lines.add(line);
+                    }
+                }
+            }
+            if (!found) {
+                lines.add(newLine);
+            }
+            Files.write(file.toPath(), lines);
+        } catch (IOException e) {
+            e.printStackTrace();
+            JOptionPane.showMessageDialog(this, "Failed to save balance.");
+        }
+    }
+
+    private String generateNextRecordID() {
+        int max = 0;
+        File file = new File(PAYMENT_FILE);
+        if (file.exists()) {
+            try (BufferedReader br = new BufferedReader(new FileReader(file))) {
+                String line;
+                while ((line = br.readLine()) != null) {
+                    String id = line.split("\\|")[0].trim();
+                    if (id.matches("T\\d+")) {
+                        max = Math.max(max, Integer.parseInt(id.substring(1)));
+                    }
+                }
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
+        }
+        return String.format("T%03d", max + 1);
+    }
+
+    private void recordPayment() {
+        try {
+            File file = new File(PAYMENT_FILE);
+            if (file.getParentFile() != null && !file.getParentFile().exists()) {
+                file.getParentFile().mkdirs();
+            }
+            String now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+            String line = String.format(Locale.US, "%s|%s|%s|-RM%.2f|Payment %s (%s)",
+                    generateNextRecordID(), studentID, now, fee,
+                    txtclass.getText().trim(), bookingID);
+            try (BufferedWriter bw = new BufferedWriter(new FileWriter(file, true))) {
+                bw.write(line);
+                bw.newLine();
             }
         } catch (IOException e) {
-            logger.log(java.util.logging.Level.WARNING, "Failed to read record IDs", e);
+            e.printStackTrace();
+            JOptionPane.showMessageDialog(this, "Failed to save payment record.");
         }
     }
-    return String.format("T%07d", max + 1);
-}
 
-private void recordTopUpTransaction(double amount) {
-    try {
-        File file = new File(PAYMENT_FILE);
-        if (file.getParentFile() != null && !file.getParentFile().exists()) {
-            file.getParentFile().mkdirs();
-        }
-        String id = generateNextRecordID();
-        String now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
-        String line = String.format(Locale.US, "%s|%s|%s|+RM%.2f|Top Up E-Wallet",
-                id, studentID, now, amount);
-        try (BufferedWriter bw = new BufferedWriter(new FileWriter(file, true))) {
-            bw.write(line);
-            bw.newLine();
-        }
-    } catch (IOException e) {
-        e.printStackTrace();
-        JOptionPane.showMessageDialog(this, "Failed to save transaction record.");
+    public static void main(String[] args) {
+        java.awt.EventQueue.invokeLater(() -> new Payment().setVisible(true));
     }
-}
-
-private void loadTransactionHistory() {
-    DefaultTableModel model = (DefaultTableModel) tblHistory.getModel();
-    model.setRowCount(0);
-
-    File file = new File(PAYMENT_FILE);
-    if (!file.exists()) {
-        return;
-    }
-
-    java.util.List<Object[]> rows = new java.util.ArrayList<>();
-    java.time.format.DateTimeFormatter txFmt =
-            java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-
-    try (BufferedReader br = new BufferedReader(new FileReader(file))) {
-        String line;
-        while ((line = br.readLine()) != null) {
-            if (line.trim().isEmpty()) continue;
-            String[] parts = line.split("\\|");
-            if (parts.length >= 5 && parts[1].trim().equals(studentID)) {
-                rows.add(new Object[]{
-                    parts[0].trim(), parts[2].trim(), parts[3].trim(), parts[4].trim()
-                });
-            }
-        }
-    } catch (IOException e) {
-        logger.log(java.util.logging.Level.WARNING, "Failed to load transaction history", e);
-        return;
-    }
-
-rows.sort((a, b) -> {
-        String idA = a[0] != null ? a[0].toString().trim() : "";
-        String idB = b[0] != null ? b[0].toString().trim() : "";
-        return idB.compareToIgnoreCase(idA); // RecordID 从大到小（T000046 -> T000045 -> T000044）
-    });
-
-    for (Object[] row : rows) {
-        model.addRow(row);
-    }
-}
-// Turns "Payment Chinese (C000007)" into "Chinese", while keeping "Refund - ..." as-is
-private String toSubject(String full) {
-    if (full == null) {
-        return "";
-    }
-    String text = full.trim();
-
-    // 如果是 Refund，直接完整显示，不用双击
-    if (text.toLowerCase(Locale.ROOT).startsWith("refund")) {
-        return text;
-    }
-
-    Matcher pay = Pattern.compile("^Payment\\s+(.+?)\\s*\\(.*\\)\\s*$", Pattern.CASE_INSENSITIVE).matcher(text);
-    if (pay.matches()) {
-        return pay.group(1).trim();
-    }
-
-    return text;
-}
-private void setupReceiptView() {
-    DefaultTableCellRenderer rowRenderer = new DefaultTableCellRenderer() {
-        @Override
-        public Component getTableCellRendererComponent(JTable table, Object value,
-                boolean isSelected, boolean hasFocus, int row, int column) {
-
-            Object displayValue = value;
-            if (column == 3) {
-                displayValue = toSubject(value == null ? "" : value.toString());
-            }
-
-            Component c = super.getTableCellRendererComponent(
-                    table, displayValue, isSelected, false, row, column);
-
-            int modelRow = table.convertRowIndexToModel(row);
-            Object amountObj = table.getModel().getValueAt(modelRow, 2);
-            String amountText = amountObj == null ? "" : amountObj.toString().trim();
-
-            if (isSelected) {
-                c.setBackground(table.getSelectionBackground());
-                c.setForeground(table.getSelectionForeground());
-            } else if (amountText.startsWith("+")) {
-                c.setBackground(new Color(232, 248, 236));
-                c.setForeground(column == 2 ? new Color(0, 135, 45) : Color.BLACK);
-            } else if (amountText.startsWith("-")) {
-                c.setBackground(new Color(253, 234, 234));
-                c.setForeground(column == 2 ? new Color(185, 25, 25) : Color.BLACK);
-            } else {
-                c.setBackground(Color.WHITE);
-                c.setForeground(Color.BLACK);
-            }
-            return c;
-        }
-    };
-
-    for (int i = 0; i < tblHistory.getColumnCount(); i++) {
-        tblHistory.getColumnModel().getColumn(i).setCellRenderer(rowRenderer);
-    }
-
-    tblHistory.addMouseListener(new MouseAdapter() {
-        @Override
-        public void mouseClicked(MouseEvent e) {
-            if (e.getClickCount() == 2 && tblHistory.getSelectedRow() >= 0) {
-                showReceipt();
-            }
-        }
-    });
-}
-
-private void showReceipt() {
-    int row = tblHistory.convertRowIndexToModel(tblHistory.getSelectedRow());
-    Object[] v = new Object[4];
-    for (int i = 0; i < 4; i++) {
-        v[i] = tblHistory.getModel().getValueAt(row, i);
-    }
-
-    String receipt = String.format(
-            "========== RECEIPT ==========%n"
-          + "Record ID   : %s%n"
-          + "Date/Time   : %s%n"
-          + "Amount      : %s%n"
-          + "Description : %s%n"
-          + "=============================",
-            v[0], v[1], v[2], v[3]);
-
-    JOptionPane.showMessageDialog(this, receipt, "Receipt", JOptionPane.INFORMATION_MESSAGE);
-}
-
-
-    /**
-     * This method is called from within the constructor to initialize the form.
-     * WARNING: Do NOT modify this code. The content of this method is always
-     * regenerated by the Form Editor.
-     */
-    @SuppressWarnings("unchecked")
-   
-    
-    private void btnRefreshActionPerformed(java.awt.event.ActionEvent evt) {
-        refreshBalanceDisplay();
-        loadTransactionHistory();
-    }
-
-    private void btnBackActionPerformed(java.awt.event.ActionEvent evt) {
-        this.dispose();
-    }
-    // <editor-fold defaultstate="collapsed" desc="Generated Code">                          
-    private void initComponents() {
-
-        lblTopUp = new javax.swing.JLabel();
-        jScrollPane1 = new javax.swing.JScrollPane();
-        tblHistory = new javax.swing.JTable();
-        btnRefresh = new javax.swing.JButton();
-        btnBack = new javax.swing.JButton();
-        jLabel1 = new javax.swing.JLabel();
-        btnTopUpEWallet = new javax.swing.JButton();
-        lblBalance = new javax.swing.JLabel();
-        txtBalance = new javax.swing.JTextField();
-
-        setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
-
-        lblTopUp.setFont(new java.awt.Font("Segoe UI", 0, 18)); // NOI18N
-        lblTopUp.setText("TOP UP");
-
-        tblHistory.setModel(new javax.swing.table.DefaultTableModel(
-            new Object [][] {
-                {null, null, null, null},
-                {null, null, null, null},
-                {null, null, null, null},
-                {null, null, null, null}
-            },
-            new String [] {
-                "RecordID", "Date/Time", "CashIn/Out", "Description"
-            }
-        ));
-        jScrollPane1.setViewportView(tblHistory);
-
-        btnRefresh.setText("Refresh");
-
-        btnBack.setText("Back");
-
-        jLabel1.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
-        jLabel1.setText("Transaction History ");
-
-        btnTopUpEWallet.setText("Top Up E-Wallet  ");
-        btnTopUpEWallet.addActionListener(this::btnTopUpEWalletActionPerformed);
-
-        lblBalance.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
-        lblBalance.setText("Balance:");
-
-        javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
-        getContentPane().setLayout(layout);
-        layout.setHorizontalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(layout.createSequentialGroup()
-                .addGap(64, 64, 64)
-                .addComponent(btnBack, javax.swing.GroupLayout.PREFERRED_SIZE, 165, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                .addComponent(btnRefresh, javax.swing.GroupLayout.PREFERRED_SIZE, 159, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(60, 60, 60))
-            .addGroup(layout.createSequentialGroup()
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addGroup(layout.createSequentialGroup()
-                        .addGap(32, 32, 32)
-                        .addComponent(jLabel1, javax.swing.GroupLayout.PREFERRED_SIZE, 248, javax.swing.GroupLayout.PREFERRED_SIZE))
-                    .addGroup(layout.createSequentialGroup()
-                        .addGap(152, 152, 152)
-                        .addComponent(lblBalance, javax.swing.GroupLayout.PREFERRED_SIZE, 77, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                            .addComponent(lblTopUp, javax.swing.GroupLayout.PREFERRED_SIZE, 129, javax.swing.GroupLayout.PREFERRED_SIZE)
-                            .addComponent(txtBalance, javax.swing.GroupLayout.PREFERRED_SIZE, 121, javax.swing.GroupLayout.PREFERRED_SIZE)))
-                    .addGroup(layout.createSequentialGroup()
-                        .addGap(183, 183, 183)
-                        .addComponent(btnTopUpEWallet, javax.swing.GroupLayout.PREFERRED_SIZE, 162, javax.swing.GroupLayout.PREFERRED_SIZE)))
-                .addContainerGap(234, Short.MAX_VALUE))
-            .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, layout.createSequentialGroup()
-                .addGap(0, 0, Short.MAX_VALUE)
-                .addComponent(jScrollPane1, javax.swing.GroupLayout.PREFERRED_SIZE, 586, javax.swing.GroupLayout.PREFERRED_SIZE))
-        );
-        layout.setVerticalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(layout.createSequentialGroup()
-                .addGap(7, 7, 7)
-                .addComponent(lblTopUp, javax.swing.GroupLayout.PREFERRED_SIZE, 49, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(txtBalance, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(lblBalance))
-                .addGap(16, 16, 16)
-                .addComponent(btnTopUpEWallet, javax.swing.GroupLayout.PREFERRED_SIZE, 54, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(jLabel1)
-                .addGap(28, 28, 28)
-                .addComponent(jScrollPane1, javax.swing.GroupLayout.PREFERRED_SIZE, 147, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(18, 18, 18)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(btnRefresh)
-                    .addComponent(btnBack))
-                .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
-        );
-
-        pack();
-    }// </editor-fold>                        
-
-    private void btnTopUpEWalletActionPerformed(java.awt.event.ActionEvent evt) {                                                
-        // TODO add your handling code here:
-        handleTopUpEWallet();
-    }                                               
-
-    /**
-     * @param args the command line arguments
-     */
-   
-    public static void main(String args[]) {
-        try {
-            for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
-                if ("Nimbus".equals(info.getName())) {
-                    javax.swing.UIManager.setLookAndFeel(info.getClassName());
-                    break;
-                }
-            }
-        } catch (ReflectiveOperationException | javax.swing.UnsupportedLookAndFeelException ex) {
-            logger.log(java.util.logging.Level.SEVERE, null, ex);
-        }
-
-       java.awt.EventQueue.invokeLater(() -> new Topupframe("S00001").setVisible(true));
-    }
-
-    // Variables declaration - do not modify                     
-    private javax.swing.JButton btnBack;
-    private javax.swing.JButton btnRefresh;
-    private javax.swing.JButton btnTopUpEWallet;
-    private javax.swing.JLabel jLabel1;
-    private javax.swing.JScrollPane jScrollPane1;
-    private javax.swing.JLabel lblBalance;
-    private javax.swing.JLabel lblTopUp;
-    private javax.swing.JTable tblHistory;
-    private javax.swing.JTextField txtBalance;
-    // End of variables declaration                   
 }
