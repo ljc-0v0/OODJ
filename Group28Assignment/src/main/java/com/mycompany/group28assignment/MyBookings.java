@@ -22,7 +22,7 @@ import javax.swing.table.DefaultTableCellRenderer;
 
 public class MyBookings extends javax.swing.JFrame {
 
-    private static final java.util.logging.Logger logger =
+private static final java.util.logging.Logger logger =
             java.util.logging.Logger.getLogger(MyBookings.class.getName());
 
     private final String studentID;
@@ -31,16 +31,16 @@ public class MyBookings extends javax.swing.JFrame {
     private final Path schedulesFile = Paths.get("data", "schedules.txt");
     private final Path walletFile    = Paths.get("data", "databalance.txt");
     private final Path paymentFile   = Paths.get("data", "datapayment.txt");
-    private static final int DURATION_COL = 3; // 按你的 schedules.txt 调整
+    private static final int DURATION_COL = 3; 
 
     /**
      * Creates new form MyBookings
      */
-    public MyBookings() {
+public MyBookings() {
         this("GUEST", null);
     }
 
-    private void goBackToDashboard() {
+private void goBackToDashboard() {
         dispose();
         if (parentDashboard != null) {
             parentDashboard.setLocationRelativeTo(null);
@@ -57,7 +57,7 @@ public class MyBookings extends javax.swing.JFrame {
         }
     }
 
-    public MyBookings(String studentID, javax.swing.JFrame parentDashboard) {
+public MyBookings(String studentID, javax.swing.JFrame parentDashboard) {
         this.studentID = studentID;
         this.parentDashboard = parentDashboard;
         initComponents();
@@ -99,7 +99,7 @@ public class MyBookings extends javax.swing.JFrame {
         loadBookings();
     }
 
-    private java.util.Map<String, String> loadInstructorMap() {
+private java.util.Map<String, String> loadInstructorMap() {
         java.util.Map<String, String> map = new java.util.HashMap<>();
         if (!Files.exists(schedulesFile)) {
             return map;
@@ -127,7 +127,7 @@ public class MyBookings extends javax.swing.JFrame {
     }
 }
 
-    private String toAmPm(String time) {
+private String toAmPm(String time) {
     String t = time.trim();
     if (t.toUpperCase().contains("AM") || t.toUpperCase().contains("PM")) {
         return t;
@@ -141,7 +141,7 @@ public class MyBookings extends javax.swing.JFrame {
 }
 
 // classID(大写) -> {ClassName, Instructor, Date, Time, Fee, Duration}
-    private java.util.Map<String, String[]> loadClassMap() {
+private java.util.Map<String, String[]> loadClassMap() {
     java.util.Map<String, String[]> map = new java.util.HashMap<>();
     if (!Files.exists(schedulesFile)) return map;
     try {
@@ -157,7 +157,7 @@ public class MyBookings extends javax.swing.JFrame {
     } catch (Exception ignored) {}
     return map;
 }
-    private void loadBookings() {
+private void loadBookings() {
     DefaultTableModel model = (DefaultTableModel) bookingtable.getModel();
     model.setRowCount(0);
 
@@ -231,7 +231,7 @@ public class MyBookings extends javax.swing.JFrame {
     applyStatusColors();
     sortByDateOldestFirst();
 }
-    private String formatFee(String rawFee) {
+private String formatFee(String rawFee) {
     try {
         return String.format(java.util.Locale.US, "%.2f", Double.parseDouble(rawFee));
     } catch (Exception e) {
@@ -239,7 +239,7 @@ public class MyBookings extends javax.swing.JFrame {
     }
 }
 
-    private java.util.Map<String, String> loadDurationMap() {
+private java.util.Map<String, String> loadDurationMap() {
         java.util.Map<String, String> map = new java.util.HashMap<>();
         if (!Files.exists(schedulesFile)) return map;
         try {
@@ -256,7 +256,7 @@ public class MyBookings extends javax.swing.JFrame {
     }
 
     /** "1", "2", "1 hour", "2 hours" -> 60, 120. "90 min" -> 90. Default 60. */
-    private int parseMinutes(String raw) {
+private int parseMinutes(String raw) {
         try {
             String s = raw.toLowerCase().trim();
             double num = Double.parseDouble(s.replaceAll("[^0-9.]", ""));
@@ -267,7 +267,7 @@ public class MyBookings extends javax.swing.JFrame {
         }
     }
 
-    private void cancelSelectedBooking() {
+private void cancelSelectedBooking() {
     int viewRow = bookingtable.getSelectedRow();
     if (viewRow < 0) {
         JOptionPane.showMessageDialog(this, "Please select a booking first.");
@@ -369,7 +369,7 @@ public class MyBookings extends javax.swing.JFrame {
     }
 }
     /** Adds refund to the student's wallet and returns the new balance. */
-    private double refundToWallet(String id, double amount) throws java.io.IOException {
+private double refundToWallet(String id, double amount) throws java.io.IOException {
         List<String> lines = Files.exists(walletFile)
                 ? Files.readAllLines(walletFile, StandardCharsets.UTF_8)
                 : new ArrayList<>();
@@ -396,7 +396,7 @@ public class MyBookings extends javax.swing.JFrame {
                 StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
         return balance;
     }
-    private void applyStatusColors() {
+private void applyStatusColors() {
     DefaultTableCellRenderer renderer = new DefaultTableCellRenderer() {
         @Override
         public Component getTableCellRendererComponent(JTable table, Object value,
@@ -436,7 +436,7 @@ public class MyBookings extends javax.swing.JFrame {
         bookingtable.getColumnModel().getColumn(i).setCellRenderer(renderer);
     }
 }
-    private void sortByDateOldestFirst() {
+private void sortByDateOldestFirst() {
     javax.swing.table.TableRowSorter<javax.swing.table.TableModel> sorter =
             new javax.swing.table.TableRowSorter<>(bookingtable.getModel());
     bookingtable.setRowSorter(sorter);
@@ -459,7 +459,7 @@ public class MyBookings extends javax.swing.JFrame {
     sorter.setSortKeys(keys);
     sorter.sort();
 }
-    private void recordRefund(double amount, String className) throws java.io.IOException {
+private void recordRefund(double amount, String className) throws java.io.IOException {
         int max = 0;
         if (Files.exists(paymentFile)) {
             for (String line : Files.readAllLines(paymentFile, StandardCharsets.UTF_8)) {
@@ -618,7 +618,7 @@ public class MyBookings extends javax.swing.JFrame {
         pack();
     }// </editor-fold>                        
 
-    private void formWindowOpened(java.awt.event.WindowEvent evt) {                                  
+private void formWindowOpened(java.awt.event.WindowEvent evt) {                                  
         // TODO add your handling code here:
           applyStatusColors();
           sortByDateOldestFirst();
@@ -627,7 +627,7 @@ public class MyBookings extends javax.swing.JFrame {
     /**
      * @param args the command line arguments
      */
-    public static void main(String args[]) {
+public static void main(String args[]) {
        try {
             for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
                 if ("Nimbus".equals(info.getName())) {
