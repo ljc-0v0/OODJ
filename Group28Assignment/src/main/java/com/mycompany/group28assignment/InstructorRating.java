@@ -3,6 +3,7 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JFrame.java to edit this template
  */
 package com.mycompany.group28assignment;
+
 import java.awt.Color;
 import java.awt.Component;
 import java.io.File;
@@ -18,8 +19,10 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import javax.swing.ButtonGroup;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
@@ -29,8 +32,7 @@ import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
-
-    public class InstructorRating extends javax.swing.JFrame {
+public class InstructorRating extends javax.swing.JFrame {
 
     private static final java.util.logging.Logger logger =
             java.util.logging.Logger.getLogger(InstructorRating.class.getName());
@@ -40,11 +42,12 @@ import javax.swing.table.DefaultTableModel;
         String ratingId = "";
         String studentId = "";
         String bookingId = "";
-        String instructor = "";
+        String instructorId = "";
         String star = "";
         String desc = "";
     }
 
+    private final Map<String, String> instructorNameToId = new HashMap<>();
     private final ButtonGroup ratingGroup = new ButtonGroup();
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     // BookingID -> saved rating (used for green rows, and to show the previous rating/feedback)
@@ -55,10 +58,11 @@ import javax.swing.table.DefaultTableModel;
 
     private javax.swing.JFrame previousFrame;
     private String studentID;
-    
+
     public InstructorRating(JFrame parent, String studentID) {
         this(parent);
         this.studentID = studentID;
+        loadInstructorMappings();
         loadRatedBookings();      // load ratings first so the table can show them
         reloadBookingsTable();
         setRatingEnabled(false);
@@ -80,6 +84,7 @@ import javax.swing.table.DefaultTableModel;
             }
         });
     }
+
     private void setupRating() {
         JRadioButton[] radios = {btn1, btn2, btn3, btn4, btn5};
         for (JRadioButton r : radios) {
@@ -106,6 +111,7 @@ import javax.swing.table.DefaultTableModel;
             }
         });
 
+        loadInstructorMappings();
         loadRatedBookings();
         reloadBookingsTable();
         setRatingEnabled(false);
@@ -120,6 +126,7 @@ import javax.swing.table.DefaultTableModel;
         btnClear.addActionListener(e -> clearForm());
         btnBack.addActionListener(e -> goBack());
     }
+
     private void reloadBookingsTable() {
         String[] cols = {"BookingID", "Class", "Instructor", "Date", "Attendance"};
         List<Object[]> rows = loadStudentBookingsFromFiles();
@@ -132,14 +139,51 @@ import javax.swing.table.DefaultTableModel;
             }
         });
     }
+    
+    private void loadInstructorMappings() {
+    instructorNameToId.clear();
 
+    if (Files.exists(schedulesPath)) {
+        try {
+            for (String line : Files.readAllLines(schedulesPath, StandardCharsets.UTF_8)) {
+                if (line.isBlank()) {
+                    continue;
+                }
+                String[] s = line.split("\\s*\\|\\s*", -1);
+                // s[2] = Instructor Name, s[9] = InstructorID (UID...)
+                if (s.length >= 10) {
+                    String instName = s[2].trim();
+                    String instId = s[9].trim();
+                    if (!instName.isEmpty() && !"-".equals(instName)
+                            && !instId.isEmpty() && !"-".equals(instId)) {
+                        instructorNameToId.putIfAbsent(instName.toLowerCase(), instId);
+                    }
+                }
+            }
+        } catch (IOException ignored) {
+        }
+    }
+}
+    private String resolveInstructorId(String instructorName) {
+    if (instructorName == null || instructorName.isBlank() || "-".equals(instructorName.trim())) {
+        return "-";
+    }
+    String trimmed = instructorName.trim();
+    if (trimmed.matches("(?i)UID\\d+")) {
+        return trimmed.toUpperCase();
+    }
+    return instructorNameToId.getOrDefault(trimmed.toLowerCase(), "-");
+}
     private List<Object[]> loadStudentBookingsFromFiles() {
+        loadInstructorMappings();
         List<Object[]> result = new ArrayList<>();
         if (!Files.exists(bookingsPath)) {
             return result;
         }
 
-        Map<String, String> instructorMap = new HashMap<>();
+        // ClassID -> [ClassName, Instructor, Date, Time]
+        Map<String, String[]> scheduleMap = new HashMap<>();
+        Set<String> cancelledClasses = new HashSet<>();
         if (Files.exists(schedulesPath)) {
             try {
                 for (String line : Files.readAllLines(schedulesPath, StandardCharsets.UTF_8)) {
@@ -147,9 +191,54 @@ import javax.swing.table.DefaultTableModel;
                         continue;
                     }
                     String[] s = line.split("\\s*\\|\\s*", -1);
-                    if (s.length >= 3) {
-                        instructorMap.put(s[0].trim(), s[2].trim());
-                        instructorMap.put(s[1].trim().toLowerCase(), s[2].trim());
+                    if (s.length >= 5) {
+                        String classId = s[0].trim();
+                        String className = s[1].trim();
+                        String instructor = s[2].trim();
+                        String date = s[3].trim();
+                        String time = s[4].trim();
+                        scheduleMap.put(classId, new String[]{className, instructor, date, time});
+                    }
+                    if (s.length >= 7 && s[6].trim().equalsIgnoreCase("Cancelled")) {
+                        cancelledClasses.add(s[0].trim());
+                    }
+                }
+            } catch (IOException ignored) {
+            }
+        }
+
+        // ClassID -> 所有相关的 AttendanceID 列表
+        Map<String, List<String>> classToAttendances = new HashMap<>();
+        Path attListPath = Paths.get("data", "attendanceList.txt");
+        if (Files.exists(attListPath)) {
+            try {
+                for (String line : Files.readAllLines(attListPath, StandardCharsets.UTF_8)) {
+                    if (line.isBlank()) {
+                        continue;
+                    }
+                    String[] a = line.split("\\s*\\|\\s*", -1);
+                    if (a.length >= 2) {
+                        classToAttendances
+                                .computeIfAbsent(a[1].trim(), k -> new ArrayList<>())
+                                .add(a[0].trim());
+                    }
+                }
+            } catch (IOException ignored) {
+            }
+        }
+
+        // "AttendanceID|StudentID" -> Present / Late / Absent
+        Map<String, String> studentAttendance = new HashMap<>();
+        Path stuAttPath = Paths.get("data", "studentAttendance.txt");
+        if (Files.exists(stuAttPath)) {
+            try {
+                for (String line : Files.readAllLines(stuAttPath, StandardCharsets.UTF_8)) {
+                    if (line.isBlank()) {
+                        continue;
+                    }
+                    String[] a = line.split("\\s*\\|\\s*", -1);
+                    if (a.length >= 3) {
+                        studentAttendance.put(a[0].trim() + "|" + a[1].trim(), a[2].trim());
                     }
                 }
             } catch (IOException ignored) {
@@ -157,60 +246,63 @@ import javax.swing.table.DefaultTableModel;
         }
 
         try {
-            int idx = 1;
             for (String line : Files.readAllLines(bookingsPath, StandardCharsets.UTF_8)) {
                 if (line.isBlank()) {
                     continue;
                 }
                 String[] raw = line.split("\\s*\\|\\s*", -1);
-
-                // Format: BookingID | StudentID | ClassID | Class | Instructor | Date | Time | Duration | Status
-                String bookingID = null;
-                String[] p;
-                if (raw.length >= 7 && raw[0].trim().matches("B\\d+")) {
-                    bookingID = raw[0].trim();
-                    p = java.util.Arrays.copyOfRange(raw, 1, raw.length);
-                } else {
-                    p = raw;
-                }
-                if (p.length < 7) {
-                    continue;
-                }
-                if (studentID != null && !studentID.isBlank() && !p[0].trim().equals(studentID)) {
+                if (raw.length < 4) {
                     continue;
                 }
 
-                if (bookingID == null) {
-                    bookingID = "B" + String.format("%03d", idx++);
-                }
-
-                // Status is the last column
-                String status = p[p.length - 1].trim();
-                if (status.toLowerCase().startsWith("cancel")) {
+                String bookingID = raw[0].trim();
+                String stuId = raw[1].trim();
+                if (studentID != null && !studentID.isBlank() && !stuId.equalsIgnoreCase(studentID.trim())) {
                     continue;
                 }
 
-                String classID = p[1].trim();
-                String className = p[2].trim();
-                String bookingInstructor = p[3].trim();
-                String datePart = p[4].trim();
-                String timePart = p[5].trim();
+                String classID = raw[2].trim();
+                String status = raw[raw.length - 1].trim();
+                if (status.toLowerCase().startsWith("cancel") || cancelledClasses.contains(classID)) {
+                    continue;
+                }
 
-                String instructor = (!bookingInstructor.isEmpty() && !bookingInstructor.equals("-"))
-                        ? bookingInstructor
-                        : instructorMap.getOrDefault(classID,
-                                instructorMap.getOrDefault(className.toLowerCase(), "-"));
+                // 查找当前学生在当前 ClassID 下的考勤记录
+                String matchedAtt = null;
+                List<String> attIds = classToAttendances.get(classID);
+                if (attIds != null) {
+                    for (String attID : attIds) {
+                        String att = studentAttendance.get(attID + "|" + stuId);
+                        if (att != null && !att.isBlank()) {
+                            matchedAtt = att.trim();
+                            break;
+                        }
+                    }
+                }
 
-                String formattedDate = formatBookingDateTime(datePart, timePart);
+                // 还没有考勤记录 -> 不显示
+                if (matchedAtt == null) {
+                    continue;
+                }
 
-                // Status is shown exactly as written in bookings.txt.
-                // "Attended" only appears after the attendance officer has signed.
-                result.add(new Object[]{bookingID, className, instructor, formattedDate, status});
+                String displayAttendance = ("Present".equalsIgnoreCase(matchedAtt) || "Late".equalsIgnoreCase(matchedAtt))
+                        ? "Attended"
+                        : matchedAtt;
+                if (!"Attended".equalsIgnoreCase(displayAttendance)) {
+                    continue; // 不显示 Absent 等未签到记录
+                }
+                String[] sch = scheduleMap.get(classID);
+                String className = (sch != null && !sch[0].isEmpty()) ? sch[0] : classID;
+                String instructor = (sch != null && !sch[1].isEmpty() && !sch[1].equals("-")) ? sch[1] : "-";
+                String formattedDate = (sch != null && !sch[2].isEmpty())
+                        ? formatBookingDateTime(sch[2], sch[3])
+                        : "-";
+
+                result.add(new Object[]{bookingID, className, instructor, formattedDate, displayAttendance});
             }
         } catch (IOException ignored) {
         }
 
-        // newest first
         result.sort((a, b) -> {
             String sA = a[3] != null ? a[3].toString().trim() : "";
             String sB = b[3] != null ? b[3].toString().trim() : "";
@@ -225,7 +317,7 @@ import javax.swing.table.DefaultTableModel;
 
         return result;
     }
-     
+
     private String formatBookingDateTime(String dateStr, String timeStr) {
         try {
             LocalDate d = LocalDate.parse(dateStr);
@@ -246,93 +338,96 @@ import javax.swing.table.DefaultTableModel;
             return dateStr + " " + timeStr;
         }
     }
+
     private void goBack() {
- 
-    dispose();
-}
+        dispose();
+    }
+
     private void setRatingEnabled(boolean enabled) {
-    btn1.setEnabled(enabled);
-    btn2.setEnabled(enabled);
-    btn3.setEnabled(enabled);
-    btn4.setEnabled(enabled);
-    btn5.setEnabled(enabled);
-    txtfeedback.setEnabled(enabled);
-    btnClear.setEnabled(enabled);
-    btnsubmit.setEnabled(enabled);   // can't submit for a row that can't be rated
+        btn1.setEnabled(enabled);
+        btn2.setEnabled(enabled);
+        btn3.setEnabled(enabled);
+        btn4.setEnabled(enabled);
+        btn5.setEnabled(enabled);
+        txtfeedback.setEnabled(enabled);
+        btnClear.setEnabled(enabled);
+        btnsubmit.setEnabled(enabled);   // can't submit for a row that can't be rated
     }
-    
+
     private void checkCanRate() {
-    btnsubmit.setText("Submit");
-    int row = jTable1.getSelectedRow();
-    if (row < 0) {
+        btnsubmit.setText("Submit");
+        int row = jTable1.getSelectedRow();
+        if (row < 0) {
+            clearForm();
+            setRatingEnabled(false);
+            return;
+        }
+
+        Object idObj = jTable1.getValueAt(row, 0);
+        Object dateObj = jTable1.getValueAt(row, 3);
+        Object attObj = jTable1.getValueAt(row, 4);
+
+        if (idObj == null || dateObj == null || attObj == null) {
+            clearForm();
+            setRatingEnabled(false);
+            return;
+        }
+
+        String id = idObj.toString().trim();
+        String dateStr = dateObj.toString().trim();
+        String attendance = attObj.toString().trim();
+        Rec existing = ratedBookings.get(id);
+
+        // 未签到：不能评分或修改；若之前有评分则只读展示
+        if (!attendance.equalsIgnoreCase("Attended")) {
+            clearForm();
+            setRatingEnabled(false);
+            if (existing != null) {
+                for (JRadioButton r : new JRadioButton[]{btn1, btn2, btn3, btn4, btn5}) {
+                    if (r.getText().trim().equals(existing.star)) {
+                        r.setSelected(true);
+                    }
+                }
+                txtfeedback.setText(existing.desc);
+            }
+            JOptionPane.showMessageDialog(this,
+                    "Your attendance has not been confirmed by the attendance officer yet.\n"
+                    + "You can rate once it is marked as Attended.");
+            return;
+        }
+
+        LocalDateTime classStart;
+        try {
+            classStart = LocalDateTime.parse(dateStr, FMT);
+        } catch (Exception ex) {
+            clearForm();
+            setRatingEnabled(false);
+            JOptionPane.showMessageDialog(this, "Invalid date format: " + dateStr);
+            return;
+        }
+
+        if (LocalDateTime.now().isBefore(classStart)) {
+            clearForm();
+            setRatingEnabled(false);
+            JOptionPane.showMessageDialog(this,
+                    "The class has not started yet.\nYou can rate after your attendance is confirmed.");
+            return;
+        }
+
+        // 已签到且已开课：先清空，再回显已有评分
         clearForm();
-        setRatingEnabled(false);
-        return;
-    }
-
-    Object idObj = jTable1.getValueAt(row, 0);
-    Object dateObj = jTable1.getValueAt(row, 3);
-    Object attObj = jTable1.getValueAt(row, 4);
-
-    if (idObj == null || dateObj == null || attObj == null) {
-        clearForm();
-        setRatingEnabled(false);
-        return;
-    }
-
-    String id = idObj.toString().trim();
-    String dateStr = dateObj.toString().trim();
-    String attendance = attObj.toString().trim();
-
-    // (3) already rated -> show the previous rating + feedback, and allow editing
-    Rec existing = ratedBookings.get(id);
-        // 没有被签到就一律不能评分（包括修改旧评分）
-    if (!attendance.equalsIgnoreCase("Attended")) {
-        Rec old = ratedBookings.get(id);
-        clearForm();
-        setRatingEnabled(false);
-        if (old != null) {
-            // 仍然显示旧评分，但不能修改
+        setRatingEnabled(true);
+        if (existing != null) {
             for (JRadioButton r : new JRadioButton[]{btn1, btn2, btn3, btn4, btn5}) {
-                if (r.getText().trim().equals(old.star)) {
+                if (r.getText().trim().equals(existing.star)) {
                     r.setSelected(true);
                 }
             }
-            txtfeedback.setText(old.desc);
+            txtfeedback.setText(existing.desc);
+            btnsubmit.setText("Update");
         }
-        JOptionPane.showMessageDialog(this,
-                "Your attendance has not been confirmed by the attendance officer yet.\n"
-              + "You can rate once it is marked as Attended.");
-        return;
     }
 
-    clearForm();
-
-        LocalDateTime classStart;
-    try {
-        classStart = LocalDateTime.parse(dateStr, FMT);
-    } catch (Exception ex) {
-        setRatingEnabled(false);
-        JOptionPane.showMessageDialog(this, "Invalid date format: " + dateStr);
-        return;
-    }
-
-    if (!attendance.equalsIgnoreCase("Attended")) {
-        setRatingEnabled(false);
-        if (LocalDateTime.now().isBefore(classStart)) {
-            JOptionPane.showMessageDialog(this,
-                    "The class has not started yet.\nYou can rate after your attendance is confirmed.");
-        } else {
-            JOptionPane.showMessageDialog(this,
-                    "Your attendance has not been confirmed by the attendance officer yet.\n"
-                  + "You can rate once it is marked as Attended.");
-        }
-        return;
-    }
-
-    setRatingEnabled(true);
-}
-    
     private void submitRating() {
         int row = jTable1.getSelectedRow();
         if (row < 0) {
@@ -352,13 +447,14 @@ import javax.swing.table.DefaultTableModel;
         }
 
         String bookingId = jTable1.getValueAt(row, 0).toString().trim();
+        String instructorName = jTable1.getValueAt(row, 2).toString().trim();
         Rec existing = ratedBookings.get(bookingId);
 
         Rec rec = new Rec();
         rec.ratingId = (existing != null) ? existing.ratingId : generateNextRatingId();
         rec.studentId = (studentID != null && !studentID.isBlank()) ? studentID.trim() : "GUEST";
         rec.bookingId = bookingId;
-        rec.instructor = jTable1.getValueAt(row, 2).toString().trim();
+        rec.instructorId = resolveInstructorId(instructorName);
         rec.star = ratingStar;
         rec.desc = txtfeedback.getText().trim().replace("|", "/");
 
@@ -389,133 +485,134 @@ import javax.swing.table.DefaultTableModel;
 
         // (4) just say thank you - no file path
         JOptionPane.showMessageDialog(this, "Thank you for your feedback!");
+  
     }
 
     private String formatLine(Rec r) {
-    // Format: RatingID|StudentID|BookingID|Instructor|RatingStar|Description
-    return r.ratingId + "|" + r.studentId + "|" + r.bookingId + "|" + r.instructor + "|" + r.star + "|" + r.desc;
-}
-    
+        // Format: RatingID|StudentID|BookingID|InstructorID|RatingStar|Description
+        return r.ratingId + "|" + r.studentId + "|" + r.bookingId + "|"
+                + r.instructorId + "|" + r.star + "|" + r.desc;
+        
+    }
+
     private void updateRatingInFile(Rec rec) throws IOException {
-    Path path = Paths.get(RATING_FILE);
-    List<String> out = new ArrayList<>();
-    boolean replaced = false;
-    int[] fallback = {1};
-    if (Files.exists(path)) {
-        for (String line : Files.readAllLines(path, StandardCharsets.UTF_8)) {
-            Rec r = parseRatingLine(line, fallback);
-            if (!replaced && r != null && r.bookingId.equals(rec.bookingId) && belongsToCurrentStudent(r)) {
-                out.add(formatLine(rec));
-                replaced = true;
-            } else {
-                out.add(line);
+        Path path = Paths.get(RATING_FILE);
+        List<String> out = new ArrayList<>();
+        boolean replaced = false;
+        int[] fallback = {1};
+        if (Files.exists(path)) {
+            for (String line : Files.readAllLines(path, StandardCharsets.UTF_8)) {
+                Rec r = parseRatingLine(line, fallback);
+                if (!replaced && r != null && r.bookingId.equals(rec.bookingId) && belongsToCurrentStudent(r)) {
+                    out.add(formatLine(rec));
+                    replaced = true;
+                } else {
+                    out.add(line);
+                }
             }
         }
+        if (!replaced) {
+            out.add(formatLine(rec));
+        }
+        Files.write(path, out, StandardCharsets.UTF_8);
     }
-    if (!replaced) {
-        out.add(formatLine(rec));
-    }
-    Files.write(path, out, StandardCharsets.UTF_8);
-}
 
     private void clearForm() {
-    ratingGroup.clearSelection();
-    txtfeedback.setText("");
-}
+        ratingGroup.clearSelection();
+        txtfeedback.setText("");
+    }
+
     private String generateNextRatingId() {
-    int maxNum = 0;
-    Path path = Paths.get(RATING_FILE);
-    if (Files.exists(path)) {
+        int maxNum = 0;
+        Path path = Paths.get(RATING_FILE);
+        if (Files.exists(path)) {
+            try {
+                for (String line : Files.readAllLines(path, StandardCharsets.UTF_8)) {
+                    if (line.isBlank()) {
+                        continue;
+                    }
+                    String firstCol = line.split("\\|")[0].trim();
+                    if (firstCol.matches("R\\d+")) {
+                        int num = Integer.parseInt(firstCol.substring(1));
+                        if (num > maxNum) {
+                            maxNum = num;
+                        }
+                    }
+                }
+            } catch (IOException ignored) {
+            }
+        }
+        return String.format("R%06d", maxNum + 1);
+    }
+
+    // Understands all the old and new line formats of ratings.txt
+    private Rec parseRatingLine(String line, int[] fallback) {
+        if (line.isBlank()) {
+            return null;
+        }
+        String[] p = line.split("\\|", -1);
+        String first = p[0].trim();
+        Rec r = new Rec();
+
+        if (p.length >= 6 && first.matches("R\\d+")) {
+            // RatingID|StudentID|BookingID|InstructorID|RatingStar|Description
+            r.ratingId = first;
+            r.studentId = p[1].trim();
+            r.bookingId = p[2].trim();
+            r.instructorId = p[3].trim();
+            r.star = p[4].trim();
+            r.desc = p[5].trim();
+        } else if (p.length >= 5 && first.matches("R\\d+")) {
+            // 兼容旧 5 列：RatingID|BookingID|InstructorID|RatingStar|Description
+            r.ratingId = first;
+            r.bookingId = p[1].trim();
+            r.instructorId = p[2].trim();
+            r.star = p[3].trim();
+            r.desc = p[4].trim();
+        } else if (p.length >= 5 && first.startsWith("S")) {
+            r.ratingId = String.format("R%03d", fallback[0]++);
+            r.studentId = first;
+            r.bookingId = p[1].trim();
+            r.instructorId = p[2].trim();
+            r.star = p[3].trim();
+            r.desc = p[4].trim();
+        } else if (p.length >= 4) {
+            r.ratingId = String.format("R%03d", fallback[0]++);
+            r.bookingId = first;
+            r.instructorId = p[1].trim();
+            r.star = p[2].trim();
+            r.desc = p[3].trim();
+        } else {
+            return null;
+        }
+        return r.bookingId.isEmpty() ? null : r;
+    }
+
+    private boolean belongsToCurrentStudent(Rec r) {
+        if (studentID == null || studentID.isBlank() || r.studentId.isEmpty()) {
+            return true;
+        }
+        return r.studentId.equals(studentID.trim());
+    }
+
+    private void loadRatedBookings() {
+        ratedBookings.clear();
+        Path path = Paths.get(RATING_FILE);
+        if (!Files.exists(path)) {
+            return;
+        }
+
+        int[] fallback = {1};
         try {
             for (String line : Files.readAllLines(path, StandardCharsets.UTF_8)) {
-                if (line.isBlank()) {
-                    continue;
-                }
-                String firstCol = line.split("\\|")[0].trim();
-                if (firstCol.matches("R\\d+")) {
-                    int num = Integer.parseInt(firstCol.substring(1));
-                    if (num > maxNum) {
-                        maxNum = num;
-                    }
+                Rec r = parseRatingLine(line, fallback);
+                if (r != null && belongsToCurrentStudent(r)) {
+                    ratedBookings.put(r.bookingId, r);
                 }
             }
         } catch (IOException ignored) {
         }
     }
-    return String.format("R%03d", maxNum + 1);
-}
-
-// Understands all the old and new line formats of ratings.txt
-    private Rec parseRatingLine(String line, int[] fallback) {
-    if (line.isBlank()) {
-        return null;
-    }
-    String[] p = line.split("\\|", -1);
-    String first = p[0].trim();
-    Rec r = new Rec();
-
-    if (p.length >= 6 && first.matches("R\\d+")) {
-        // RatingID|StudentID|BookingID|Instructor|RatingStar|Description
-        r.ratingId = first;
-        r.studentId = p[1].trim();
-        r.bookingId = p[2].trim();
-        r.instructor = p[3].trim();
-        r.star = p[4].trim();
-        r.desc = p[5].trim();
-    } else if (p.length >= 5 && first.matches("R\\d+")) {
-        // RatingID|BookingID|Instructor|RatingStar|Description
-        r.ratingId = first;
-        r.bookingId = p[1].trim();
-        r.instructor = p[2].trim();
-        r.star = p[3].trim();
-        r.desc = p[4].trim();
-    } else if (p.length >= 5 && first.startsWith("S")) {
-        // StudentID|BookingID|Instructor|RatingStar|Description
-        r.ratingId = String.format("R%03d", fallback[0]++);
-        r.studentId = first;
-        r.bookingId = p[1].trim();
-        r.instructor = p[2].trim();
-        r.star = p[3].trim();
-        r.desc = p[4].trim();
-    } else if (p.length >= 4) {
-        // BookingID|Instructor|RatingStar|Description
-        r.ratingId = String.format("R%03d", fallback[0]++);
-        r.bookingId = first;
-        r.instructor = p[1].trim();
-        r.star = p[2].trim();
-        r.desc = p[3].trim();
-    } else {
-        return null;
-    }
-    return r.bookingId.isEmpty() ? null : r;
-}
-    private boolean belongsToCurrentStudent(Rec r) {
-    if (studentID == null || studentID.isBlank() || r.studentId.isEmpty()) {
-        return true;
-    }
-    return r.studentId.equals(studentID.trim());
-}
-
-    private void loadRatedBookings() {
-    ratedBookings.clear();
-    Path path = Paths.get(RATING_FILE);
-    if (!Files.exists(path)) {
-        return;
-    }
-
-    int[] fallback = {1};
-    try {
-        for (String line : Files.readAllLines(path, StandardCharsets.UTF_8)) {
-            Rec r = parseRatingLine(line, fallback);
-            if (r != null && belongsToCurrentStudent(r)) {
-                ratedBookings.put(r.bookingId, r);
-            }
-        }
-    } catch (IOException ignored) {
-    }
-}
-
-    
     /**
      * This method is called from within the constructor to initialize the form.
      * WARNING: Do NOT modify this code. The content of this method is always
