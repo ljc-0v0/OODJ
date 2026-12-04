@@ -4,38 +4,72 @@
  */
 package com.mycompany.group28assignment;
 
-import javax.swing.*;
-import javax.swing.table.DefaultTableModel;
-import java.awt.*;
+import java.awt.BorderLayout;
+import java.awt.GridLayout;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.time.LocalDate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import javax.swing.JButton;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.ListSelectionModel;
+import javax.swing.SwingConstants;
+import javax.swing.table.DefaultTableModel;
+import java.util.HashSet;
+import java.util.Set;
 
 public class BookClasses extends javax.swing.JFrame {
 
     private static final java.util.logging.Logger logger =
             java.util.logging.Logger.getLogger(BookClasses.class.getName());
+    private static final Pattern BOOKING_ID_PATTERN = Pattern.compile("^B(\\d+)$", Pattern.CASE_INSENSITIVE);
 
     private final String studentID;
     private final javax.swing.JFrame parentDashboard;
-    private final Path schedulesFile = Paths.get("data", "schedules.txt");
-    private final Path bookingsFile = Paths.get("data", "bookings.txt");
+    private final Path classFile   = Paths.get("data", "schedules.txt");
+    private final Path bookingFile = Paths.get("data", "bookings.txt");
 
-   public BookClasses() {
-        this("GUEST", null); 
+    private boolean paymentOpen = false;
+
+    private static class ClassEntry {
+        final LocalDate parsedDate;
+        final String dateString;
+        final Object[] rowData;
+
+        ClassEntry(LocalDate parsedDate, String dateString, Object[] rowData) {
+            this.parsedDate = parsedDate;
+            this.dateString = dateString;
+            this.rowData = rowData;
+        }
     }
 
-    public BookClasses(String studentID) { 
-        this(studentID, null); 
+    public BookClasses() {
+        this("GUEST", null);
     }
-    public BookClasses(String studentID, javax.swing.JFrame parentDashboard) { // [ADDED]
+
+    public BookClasses(String studentID) {
+        this(studentID, null);
+    }
+
+    public BookClasses(String studentID, javax.swing.JFrame parentDashboard) {
         this.studentID = studentID;
-        this.parentDashboard = parentDashboard; 
+        this.parentDashboard = parentDashboard;
         initComponents();
+        configureTableColumns();
 
         setTitle("Book Classes");
         setLocationRelativeTo(null);
@@ -44,17 +78,146 @@ public class BookClasses extends javax.swing.JFrame {
         jTable1.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         jTable1.setDefaultEditor(Object.class, null);
 
+        cleanFilterComboBox();
+
+        DateField.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                openDatePicker();
+            }
+        });
+
         btnSearch.addActionListener(e -> loadClasses());
         btnReset.addActionListener(e -> {
             SearchField.setText("");
             DateField.setText("");
+            if (cmbFilter.getItemCount() > 0) {
+                cmbFilter.setSelectedIndex(0);
+            }
             loadClasses();
         });
         btnBook.addActionListener(e -> bookClass());
-
         loadClasses();
     }
-   private void goBackToDashboard() {
+    private Set<String> getStudentBookedClassIDs() {
+    Set<String> bookedByStudent = new HashSet<>();
+    if (!Files.exists(bookingFile) || studentID == null || studentID.isBlank() || "GUEST".equalsIgnoreCase(studentID)) {
+        return bookedByStudent;
+    }
+    try {
+        for (String line : Files.readAllLines(bookingFile, StandardCharsets.UTF_8)) {
+            if (line.isBlank()) {
+                continue;
+            }
+            String[] p = line.split("\\s*\\|\\s*", -1);
+            if (p.length >= 4) {
+                String bookedStudentID = p[1].trim();
+                String bookedClassID = p[2].trim().toUpperCase();
+                String status = p[3].trim();
+                if ("Booked".equalsIgnoreCase(status) && bookedStudentID.equalsIgnoreCase(studentID)) {
+                    bookedByStudent.add(bookedClassID);
+                }
+            }
+        }
+    } catch (Exception ignored) {
+    }
+    System.out.println("Current studentID: [" + studentID + "]");
+System.out.println("Booked by student: " + bookedByStudent);
+    return bookedByStudent;
+}
+    private void openDatePicker() {
+        JDialog dialog = new JDialog(this, "Select Date", true);
+        dialog.setLayout(new BorderLayout(8, 8));
+
+        LocalDate today = LocalDate.now();
+        LocalDate initialDate;
+        try {
+            initialDate = DateField.getText().trim().isEmpty()
+                    ? today
+                    : LocalDate.parse(DateField.getText().trim());
+        } catch (Exception ex) {
+            initialDate = today;
+        }
+
+        final LocalDate[] currentMonth = {initialDate.withDayOfMonth(1)};
+
+        JLabel lblMonth = new JLabel("", SwingConstants.CENTER);
+        JButton btnPrev = new JButton("<");
+        JButton btnNext = new JButton(">");
+
+        JPanel topBar = new JPanel(new BorderLayout(6, 0));
+        topBar.add(btnPrev, BorderLayout.WEST);
+        topBar.add(lblMonth, BorderLayout.CENTER);
+        topBar.add(btnNext, BorderLayout.EAST);
+
+        JPanel gridPanel = new JPanel(new GridLayout(0, 7, 4, 4));
+        gridPanel.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 8, 0, 8));
+
+        Runnable renderCalendar = () -> {
+            gridPanel.removeAll();
+            LocalDate monthStart = currentMonth[0];
+            lblMonth.setText(monthStart.getYear() + "-" + String.format("%02d", monthStart.getMonthValue()));
+
+            String[] days = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
+            for (String d : days) {
+                gridPanel.add(new JLabel(d, SwingConstants.CENTER));
+            }
+
+            int leadingBlanks = monthStart.getDayOfWeek().getValue() - 1;
+            for (int i = 0; i < leadingBlanks; i++) {
+                gridPanel.add(new JLabel(""));
+            }
+
+            int daysInMonth = monthStart.lengthOfMonth();
+            for (int day = 1; day <= daysInMonth; day++) {
+                LocalDate dateObj = monthStart.withDayOfMonth(day);
+                JButton dayBtn = new JButton(String.valueOf(day));
+                dayBtn.setMargin(new java.awt.Insets(2, 2, 2, 2));
+                dayBtn.setFont(dayBtn.getFont().deriveFont(12f));
+
+                if (dateObj.equals(today)) {
+                    dayBtn.setToolTipText("Today");
+                }
+
+                dayBtn.addActionListener(e -> {
+                    DateField.setText(dateObj.toString());
+                    dialog.dispose();
+                    loadClasses();
+                });
+                gridPanel.add(dayBtn);
+            }
+
+            gridPanel.revalidate();
+            gridPanel.repaint();
+        };
+
+        btnPrev.addActionListener(e -> {
+            currentMonth[0] = currentMonth[0].minusMonths(1);
+            renderCalendar.run();
+        });
+        btnNext.addActionListener(e -> {
+            currentMonth[0] = currentMonth[0].plusMonths(1);
+            renderCalendar.run();
+        });
+
+        JButton btnClearDate = new JButton("Clear Date");
+        btnClearDate.addActionListener(e -> {
+            DateField.setText("");
+            dialog.dispose();
+            loadClasses();
+        });
+
+        renderCalendar.run();
+
+        dialog.add(topBar, BorderLayout.NORTH);
+        dialog.add(gridPanel, BorderLayout.CENTER);
+        dialog.add(btnClearDate, BorderLayout.SOUTH);
+        dialog.setSize(520, 320);
+        dialog.setLocationRelativeTo(this);
+        dialog.setVisible(true);
+    }
+
+    private void goBackToDashboard() {
         dispose();
         if (parentDashboard != null) {
             parentDashboard.setLocationRelativeTo(null);
@@ -70,86 +233,132 @@ public class BookClasses extends javax.swing.JFrame {
             }
         }
     }
-private void loadClasses() {
+
+    private void loadClasses() {
         DefaultTableModel model = (DefaultTableModel) jTable1.getModel();
         model.setRowCount(0);
 
         String keyword = SearchField.getText().trim().toLowerCase();
-        String dateFilter = DateField.getText().trim();
+        String dateFilter = DateField.getText().trim().toLowerCase();
+        Object selectedItem = cmbFilter.getSelectedItem();
+        String selectedFilter = (selectedItem != null) ? selectedItem.toString().trim() : "ClassID";
 
         try {
             Files.createDirectories(Paths.get("data"));
-            if (!Files.exists(schedulesFile)) {
-                Files.createFile(schedulesFile);
+            if (!Files.exists(classFile)) {
+                Files.createFile(classFile);
+            }
+            if (!Files.exists(bookingFile)) {
+                Files.createFile(bookingFile);
             }
 
             Map<String, Integer> bookedCounts = getBookedCounts();
-            List<String> lines = Files.readAllLines(schedulesFile, StandardCharsets.UTF_8);
+            Set<String> studentBookedClasses = getStudentBookedClassIDs(); // 1. 放在循环前
+            List<String> lines = Files.readAllLines(classFile, StandardCharsets.UTF_8);
+            List<ClassEntry> rows = new ArrayList<>();
+            LocalDate today = LocalDate.now();
 
             for (String line : lines) {
                 if (line.isBlank()) {
                     continue;
                 }
-
-                String[] parts = line.split("\\s*\\|\\s*", -1);
-                if (parts.length < 7) {
+                String[] s = line.split("\\s*\\|\\s*", -1);
+                if (s.length < 10) {
                     continue;
                 }
 
-                String classID = parts[0];
-                String className = parts[1];
-                String discipline = parts[2];
-                String date = parts[3];
-                String time = parts[4];
-                String capacityStr = parts[5];
-                String status = parts[6];
-String fee = (parts.length >= 8 && !parts[7].isBlank()) ? parts[7] : "30.00";
-                if (!status.equalsIgnoreCase("Available")) {
+                // ClassID | ClassName | Instructor | Date | Time | Capacity | Status | Fee | Duration | UserID
+                String classID = s[0].trim();
+
+                // 2. 放在拿到 classID 之后，循环内部
+                if (studentBookedClasses.contains(classID.toUpperCase())) {
+                    continue; // Already booked by this student -> hide from list
+                }
+
+                String className = s[1].trim();
+                String instructor = s[2].trim();
+                String date = s[3].trim();
+                String time = toAmPm(s[4].trim());
+                String status = s[6].trim().isEmpty() ? "Available" : s[6].trim();
+                String feeStr = s[7].trim().isEmpty() ? "0.00" : s[7].trim();
+
+                if ("Cancelled".equalsIgnoreCase(status) || "Inactive".equalsIgnoreCase(status)) {
                     continue;
                 }
-// Only display classes scheduled for today or a future date
-try {
-    LocalDate classDate = LocalDate.parse(date);
 
-    if (classDate.isBefore(LocalDate.now())) {
-        continue;
-    }
-} catch (Exception e) {
-    continue;
-}
-                if (!keyword.isEmpty()) {
-                    boolean matchesKeyword = classID.toLowerCase().contains(keyword)
-                            || className.toLowerCase().contains(keyword)
-                            || discipline.toLowerCase().contains(keyword);
-                    if (!matchesKeyword) {
-                        continue;
-                    }
+                LocalDate parsed;
+                try {
+                    parsed = LocalDate.parse(date);
+                } catch (Exception ex) {
+                    continue;
                 }
-
-                if (!dateFilter.isEmpty() && !date.contains(dateFilter)) {
+                if (parsed.isBefore(today)) {
                     continue;
                 }
 
                 int totalCapacity;
+                double feeVal;
                 try {
-                    totalCapacity = Integer.parseInt(capacityStr);
-                } catch (NumberFormatException e) {
+                    totalCapacity = Integer.parseInt(s[5].trim());
+                    feeVal = Double.parseDouble(feeStr);
+                } catch (NumberFormatException ex) {
+                    continue;
+                }
+                String fee = String.format(java.util.Locale.US, "%.2f", feeVal);
+
+                int currentBooked = bookedCounts.getOrDefault(classID.toUpperCase(), 0);
+                int remaining = Math.max(0, totalCapacity - currentBooked);
+                if (remaining <= 0) {
+                    continue; // 已满员，不显示
+                }
+                String capacityDisplay = remaining + " / " + totalCapacity;
+
+                if (!dateFilter.isEmpty() && !date.toLowerCase().contains(dateFilter)) {
                     continue;
                 }
 
-                int currentBooked = bookedCounts.getOrDefault(classID, 0);
-                int remaining = Math.max(0, totalCapacity - currentBooked);
-                String capacityDisplay = remaining + " / " + totalCapacity;
+                if (!keyword.isEmpty()) {
+                    String target;
+                    switch (selectedFilter) {
+                        case "ClassName":
+                            target = className;
+                            break;
+                        case "Instructor":
+                            target = instructor;
+                            break;
+                        case "Date":
+                            target = date;
+                            break;
+                        case "Time":
+                            target = time;
+                            break;
+                        case "Capacity":
+                            target = capacityDisplay;
+                            break;
+                        case "Fee":
+                        case "Fee(RM)":
+                            target = fee;
+                            break;
+                        default:
+                            target = classID;
+                            break;
+                    }
+                    if (!target.toLowerCase().contains(keyword)) {
+                        continue;
+                    }
+                }
 
-                model.addRow(new Object[]{
-                    classID,
-                    className,
-                    discipline,
-                    date,
-                    time,
-                    capacityDisplay,
-                    fee
-                });
+                Object[] row = new Object[]{
+                    classID, className, instructor, date, time, capacityDisplay, fee
+                };
+                rows.add(new ClassEntry(parsed, date, row));
+            }
+
+            rows.sort(Comparator.comparing((ClassEntry entry) -> entry.parsedDate).reversed()
+                    .thenComparing(entry -> entry.dateString, Comparator.reverseOrder()));
+
+            for (ClassEntry entry : rows) {
+                model.addRow(entry.rowData);
             }
 
         } catch (Exception ex) {
@@ -157,19 +366,41 @@ try {
         }
     }
 
+    // classID(大写) -> {ClassName, Date, Time}
+    private Map<String, String[]> loadClassMap() {
+        Map<String, String[]> map = new HashMap<>();
+        if (!Files.exists(classFile)) {
+            return map;
+        }
+        try {
+            for (String line : Files.readAllLines(classFile, StandardCharsets.UTF_8)) {
+                if (line.isBlank()) {
+                    continue;
+                }
+                String[] s = line.split("\\s*\\|\\s*", -1);
+                if (s.length >= 8) {
+                    map.put(s[0].trim().toUpperCase(),
+                            new String[]{s[1].trim(), s[3].trim(), toAmPm(s[4].trim())});
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return map;
+    }
+
     private Map<String, Integer> getBookedCounts() {
         Map<String, Integer> counts = new HashMap<>();
-        if (!Files.exists(bookingsFile)) {
+        if (!Files.exists(bookingFile)) {
             return counts;
         }
-
         try {
-            List<String> bookings = Files.readAllLines(bookingsFile, StandardCharsets.UTF_8);
-            for (String booking : bookings) {
-                String[] parts = booking.split("\\s*\\|\\s*", -1);
-                if (parts.length >= 6 && parts[5].equalsIgnoreCase("Booked")) {
-                    String cID = parts[1];
-                    counts.put(cID, counts.getOrDefault(cID, 0) + 1);
+            for (String line : Files.readAllLines(bookingFile, StandardCharsets.UTF_8)) {
+                if (line.isBlank()) {
+                    continue;
+                }
+                String[] p = line.split("\\s*\\|\\s*", -1);
+                if (p.length >= 4 && "Booked".equalsIgnoreCase(p[3].trim())) {
+                    counts.merge(p[2].trim().toUpperCase(), 1, Integer::sum);
                 }
             }
         } catch (Exception ignored) {
@@ -177,113 +408,175 @@ try {
         return counts;
     }
 
-  private boolean paymentOpen = false;
-
-public void bookClass() {
-    if (paymentOpen) {
-        JOptionPane.showMessageDialog(this, "Please finish or close the payment window first.");
-        return;
-    }
-
-    int selectedRow = jTable1.getSelectedRow();
-    if (selectedRow < 0) {
-        JOptionPane.showMessageDialog(this, "Please select a class first.");
-        return;
-    }
-
-    DefaultTableModel model = (DefaultTableModel) jTable1.getModel();
-    String classID = model.getValueAt(selectedRow, 0).toString();
-    String className = model.getValueAt(selectedRow, 1).toString();
-    String instructor = model.getValueAt(selectedRow, 2).toString();
-    String date = model.getValueAt(selectedRow, 3).toString();
-    String time = model.getValueAt(selectedRow, 4).toString();
-    String slotsText = model.getValueAt(selectedRow, 5).toString();
-
-    double fee;
-    try {
-        fee = Double.parseDouble(model.getValueAt(selectedRow, 6).toString().trim());
-    } catch (Exception ex) {
-        JOptionPane.showMessageDialog(this, "Invalid fee for this class.");
-        return;
-    }
-
-    int remainingSlots;
-    try {
-        remainingSlots = Integer.parseInt(slotsText.split("/")[0].trim());
-    } catch (Exception ex) {
-        JOptionPane.showMessageDialog(this, "Invalid class capacity format.");
-        return;
-    }
-    if (remainingSlots <= 0) {
-        JOptionPane.showMessageDialog(this, "Sorry, this class is fully booked.");
-        return;
-    }
-
-    String conflict = findConflict(classID, date, time);
-    if (conflict != null) {
-        JOptionPane.showMessageDialog(this, conflict);
-        return;
-    }
-
-    int confirm = JOptionPane.showConfirmDialog(this,
-            String.format("Confirm booking for:\nClass: %s (%s)\nDate: %s at %s\nFee: RM%.2f\n\nProceed to payment?",
-                    className, classID, date, time, fee),
-            "Confirm Booking", JOptionPane.YES_NO_OPTION);
-    if (confirm != JOptionPane.YES_OPTION) {
-        return;
-    }
-
-    paymentOpen = true;
-    Payment payment = new Payment(studentID, classID, className, instructor, date, time, fee);
-    payment.setOnSuccess(() -> saveBooking(classID, className, date, time));
-    payment.addWindowListener(new java.awt.event.WindowAdapter() {
-        @Override
-        public void windowClosed(java.awt.event.WindowEvent e) {
-            paymentOpen = false;
+    public void bookClass() {
+        if (paymentOpen) {
+            JOptionPane.showMessageDialog(this, "Please finish or close the payment window first.");
+            return;
         }
-    });
-    payment.setLocationRelativeTo(null);
-    payment.setVisible(true);
-}
 
-// 检查: 同一个课重复预约 / 同一时间冲突。没有问题返回 null
-private String findConflict(String classID, String date, String time) {
-    if (!Files.exists(bookingsFile)) {
-        return null;
+        int viewRow = jTable1.getSelectedRow();
+        if (viewRow < 0) {
+            JOptionPane.showMessageDialog(this, "Please select a class first.");
+            return;
+        }
+        int selectedRow = jTable1.convertRowIndexToModel(viewRow);
+        DefaultTableModel model = (DefaultTableModel) jTable1.getModel();
+
+        // 0=ClassID, 1=ClassName, 2=Instructor, 3=Date, 4=Time, 5=Capacity, 6=Fee(RM)
+        String classID = model.getValueAt(selectedRow, 0).toString();
+        String className = model.getValueAt(selectedRow, 1).toString();
+        String instructor = model.getValueAt(selectedRow, 2).toString();
+        String date = model.getValueAt(selectedRow, 3).toString();
+        String time = model.getValueAt(selectedRow, 4).toString();
+        String slotsText = model.getValueAt(selectedRow, 5).toString();
+
+        double fee;
+        try {
+            fee = Double.parseDouble(model.getValueAt(selectedRow, 6).toString().trim());
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Invalid fee for this class.");
+            return;
+        }
+
+        int remainingSlots;
+        try {
+            remainingSlots = Integer.parseInt(slotsText.split("/")[0].trim());
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Invalid class capacity format.");
+            return;
+        }
+        if (remainingSlots <= 0) {
+            JOptionPane.showMessageDialog(this, "Sorry, this class is fully booked.");
+            return;
+        }
+
+        String conflict = findConflict(classID, date, time);
+        if (conflict != null) {
+            JOptionPane.showMessageDialog(this, conflict);
+            return;
+        }
+
+        int confirm = JOptionPane.showConfirmDialog(this,
+                String.format("Confirm booking for:\nClass: %s (%s)\nDate: %s at %s\nFee: RM%.2f\n\nProceed to payment?",
+                        className, classID, date, time, fee),
+                "Confirm Booking", JOptionPane.YES_NO_OPTION);
+        if (confirm != JOptionPane.YES_OPTION) {
+            return;
+        }
+
+        paymentOpen = true;
+        String formattedFee = String.format(java.util.Locale.US, "%.2f", fee);
+        Payment payment = new Payment(studentID, classID, className, instructor, date, time, fee);
+        payment.setOnSuccess(() -> saveBooking(classID, className, instructor, date, time, formattedFee));
+        payment.addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowClosed(java.awt.event.WindowEvent e) {
+                paymentOpen = false;
+            }
+        });
+        payment.setLocationRelativeTo(null);
+        payment.setVisible(true);
     }
-    try {
-        for (String booking : Files.readAllLines(bookingsFile, StandardCharsets.UTF_8)) {
-            if (booking.isBlank()) continue;
-            String[] p = booking.split("\\s*\\|\\s*", -1);
-            if (p.length >= 6 && p[5].equalsIgnoreCase("Booked") && p[0].equals(studentID)) {
-                if (p[1].equals(classID)) {
-                    return "You have already booked this class.";
+
+    private String findConflict(String classID, String date, String time) {
+        if (!Files.exists(bookingFile)) {
+            return null;
+        }
+        Map<String, String[]> classMap = loadClassMap();
+        try {
+            for (String booking : Files.readAllLines(bookingFile, StandardCharsets.UTF_8)) {
+                if (booking.isBlank()) {
+                    continue;
                 }
-                if (p[3].equals(date) && p[4].equals(time)) {
-                    return "Time clash! You already booked '" + p[2] + "' on " + date + " at " + time + ".";
+                String[] p = booking.split("\\s*\\|\\s*", -1);
+                if (p.length < 4) {
+                    continue;
+                }
+                // BookingID | StudentID | ClassID | Status
+                String bookedStudentID = p[1].trim();
+                String bookedClassID = p[2].trim();
+                String status = p[3].trim();
+
+                if ("Booked".equalsIgnoreCase(status) && bookedStudentID.equalsIgnoreCase(studentID)) {
+                    if (bookedClassID.equalsIgnoreCase(classID)) {
+                        return "You have already booked this class.";
+                    }
+                    String[] info = classMap.get(bookedClassID.toUpperCase());
+                    if (info != null && info[1].equals(date) && info[2].equalsIgnoreCase(time)) {
+                        return "Time clash! You already booked '" + info[0]
+                                + "' on " + date + " at " + time + ".";
+                    }
                 }
             }
+        } catch (Exception ignored) {
         }
-    } catch (Exception ignored) { }
-    return null;
-}
+        return null;
+    }
 
-// 付款成功后才调用
-private void saveBooking(String classID, String className, String date, String time) {
-    if (findConflict(classID, date, time) != null) {
+    private String generateNextBookingID() {
+        int maxId = 0;
+        if (Files.exists(bookingFile)) {
+            try {
+                for (String line : Files.readAllLines(bookingFile, StandardCharsets.UTF_8)) {
+                    if (line.isBlank()) {
+                        continue;
+                    }
+                    String[] p = line.split("\\s*\\|\\s*", -1);
+                    if (p.length >= 1) {
+                        Matcher matcher = BOOKING_ID_PATTERN.matcher(p[0].trim());
+                        if (matcher.matches()) {
+                            int num = Integer.parseInt(matcher.group(1));
+                            if (num > maxId) {
+                                maxId = num;
+                            }
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return String.format("B%06d", maxId + 1);
+    }
+
+    private String toAmPm(String time) {
+        String t = time.trim();
+        if (t.toUpperCase().contains("AM") || t.toUpperCase().contains("PM")) {
+            return t;
+        }
+        try {
+            java.time.LocalTime lt = java.time.LocalTime.parse(t);
+            return lt.format(java.time.format.DateTimeFormatter.ofPattern("hh:mm a", java.util.Locale.US));
+        } catch (Exception ex) {
+            return t;
+        }
+    }
+
+    private void saveBooking(String classID, String className, String instructor,
+                             String date, String time, String fee) {
+        if (findConflict(classID, date, time) != null) {
+            loadClasses();
+            return;
+        }
+        try {
+            Files.createDirectories(Paths.get("data"));
+            String bookingID = generateNextBookingID();
+            String record = String.join(" | ", bookingID, studentID, classID, "Booked");
+
+            String prefix = "";
+            if (Files.exists(bookingFile) && Files.size(bookingFile) > 0) {
+                String content = Files.readString(bookingFile, StandardCharsets.UTF_8);
+                if (!content.endsWith("\n")) {
+                    prefix = System.lineSeparator();
+                }
+            }
+
+            Files.writeString(bookingFile, prefix + record + System.lineSeparator(),
+                    StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Failed to save booking: " + ex.getMessage());
+        }
         loadClasses();
-        return;   // 保险: 已有记录就不重复写入
     }
-    try {
-        Files.createDirectories(Paths.get("data"));
-        String record = String.join(" | ", studentID, classID, className, date, time, "Booked");
-        Files.write(bookingsFile, List.of(record), StandardCharsets.UTF_8,
-                StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-    } catch (Exception ex) {
-        JOptionPane.showMessageDialog(this, "Failed to save booking: " + ex.getMessage());
-    }
-    loadClasses();
-}
 
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">
@@ -294,7 +587,7 @@ private void saveBooking(String classID, String className, String date, String t
      * regenerated by the Form Editor.
      */
   
-    // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
+    // <editor-fold defaultstate="collapsed" desc="Generated Code">                          
     private void initComponents() {
 
         jLabel1 = new javax.swing.JLabel();
@@ -307,6 +600,9 @@ private void saveBooking(String classID, String className, String date, String t
         DateField = new javax.swing.JTextField();
         btnBook = new javax.swing.JButton();
         btnBack = new javax.swing.JButton();
+        jLabel3 = new javax.swing.JLabel();
+        cmbFilter = new javax.swing.JComboBox<>();
+        btnRefresh = new javax.swing.JButton();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
 
@@ -326,9 +622,17 @@ private void saveBooking(String classID, String className, String date, String t
                 {null, null, null, null, null, null, null}
             },
             new String [] {
-                "ClassID", "ClassName", "Instructor", "Date", "Time", "Capacity", "Fee"
+                "ClassID", "ClassName", "Instructor", "Date", "Time", "Capacity", "Fee(RM)"
             }
-        ));
+        ) {
+            Class[] types = new Class [] {
+                java.lang.Object.class, java.lang.Object.class, java.lang.Object.class, java.lang.String.class, java.lang.Object.class, java.lang.Object.class, java.lang.Object.class
+            };
+
+            public Class getColumnClass(int columnIndex) {
+                return types [columnIndex];
+            }
+        });
         jScrollPane1.setViewportView(jTable1);
 
         btnBook.setText("Book");
@@ -336,10 +640,23 @@ private void saveBooking(String classID, String className, String date, String t
         btnBack.setText("Back");
         btnBack.addActionListener(this::btnBackActionPerformed);
 
+        jLabel3.setText("Filter");
+
+        cmbFilter.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "ClassID", "ClassName", "Instructor", "Date", "Time", "Capacity", "Fee", " " }));
+
+        btnRefresh.setText("Refresh");
+        btnRefresh.addActionListener(this::btnRefreshActionPerformed);
+
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
         getContentPane().setLayout(layout);
         layout.setHorizontalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(layout.createSequentialGroup()
+                .addGap(76, 76, 76)
+                .addComponent(btnBook, javax.swing.GroupLayout.PREFERRED_SIZE, 231, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 116, Short.MAX_VALUE)
+                .addComponent(btnBack, javax.swing.GroupLayout.PREFERRED_SIZE, 213, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addGap(107, 107, 107))
             .addGroup(layout.createSequentialGroup()
                 .addGap(29, 29, 29)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
@@ -348,26 +665,24 @@ private void saveBooking(String classID, String className, String date, String t
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addGroup(layout.createSequentialGroup()
-                        .addComponent(SearchField, javax.swing.GroupLayout.PREFERRED_SIZE, 71, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addGap(0, 0, Short.MAX_VALUE))
-                    .addGroup(layout.createSequentialGroup()
                         .addComponent(DateField, javax.swing.GroupLayout.PREFERRED_SIZE, 71, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 162, Short.MAX_VALUE)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                        .addComponent(btnRefresh)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                         .addComponent(btnSearch)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
                         .addComponent(btnReset)
-                        .addGap(25, 25, 25))))
+                        .addGap(25, 25, 25))
+                    .addGroup(layout.createSequentialGroup()
+                        .addComponent(SearchField, javax.swing.GroupLayout.PREFERRED_SIZE, 71, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addGap(26, 26, 26)
+                        .addComponent(jLabel3, javax.swing.GroupLayout.PREFERRED_SIZE, 65, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                        .addComponent(cmbFilter, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))))
             .addGroup(layout.createSequentialGroup()
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addGroup(layout.createSequentialGroup()
-                        .addGap(76, 76, 76)
-                        .addComponent(btnBook, javax.swing.GroupLayout.PREFERRED_SIZE, 142, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addGap(68, 68, 68)
-                        .addComponent(btnBack, javax.swing.GroupLayout.PREFERRED_SIZE, 142, javax.swing.GroupLayout.PREFERRED_SIZE))
-                    .addGroup(layout.createSequentialGroup()
-                        .addContainerGap()
-                        .addComponent(jScrollPane1, javax.swing.GroupLayout.PREFERRED_SIZE, 493, javax.swing.GroupLayout.PREFERRED_SIZE)))
-                .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+                .addContainerGap()
+                .addComponent(jScrollPane1))
         );
         layout.setVerticalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
@@ -375,29 +690,62 @@ private void saveBooking(String classID, String className, String date, String t
                 .addGap(21, 21, 21)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(jLabel1)
-                    .addComponent(SearchField, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addComponent(SearchField, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(jLabel3)
+                    .addComponent(cmbFilter, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(jLabel2)
                     .addComponent(btnSearch)
                     .addComponent(btnReset)
-                    .addComponent(DateField, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addGap(18, 18, 18)
+                    .addComponent(DateField, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(btnRefresh))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 29, Short.MAX_VALUE)
                 .addComponent(jScrollPane1, javax.swing.GroupLayout.PREFERRED_SIZE, 290, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(btnBook)
-                    .addComponent(btnBack)))
+                .addGap(18, 18, 18)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addComponent(btnBack)
+                    .addComponent(btnBook))
+                .addGap(29, 29, 29))
         );
 
         pack();
-    }// </editor-fold>//GEN-END:initComponents
+    }// </editor-fold>                        
 
-    private void btnBackActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnBackActionPerformed
+     private void configureTableColumns() {
+        DefaultTableModel model = new DefaultTableModel(
+                new Object[][]{},
+                new String[]{"ClassID", "ClassName", "Instructor", "Date", "Time", "Capacity", "Fee(RM)"}
+        ) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+        jTable1.setModel(model);
+    }
+
+    private void cleanFilterComboBox() {
+        List<String> validItems = new ArrayList<>();
+        for (int i = 0; i < cmbFilter.getItemCount(); i++) {
+            String item = cmbFilter.getItemAt(i);
+            if (item != null && !item.isBlank()) {
+                validItems.add(item.trim());
+            }
+        }
+        if (!validItems.isEmpty()) {
+            cmbFilter.setModel(new javax.swing.DefaultComboBoxModel<>(validItems.toArray(new String[0])));
+        }
+    }
+
+    private void btnBackActionPerformed(java.awt.event.ActionEvent evt) {                                        
         // TODO add your handling code here:
         goBackToDashboard();
-    }//GEN-LAST:event_btnBackActionPerformed
+    }                                       
 
+    private void btnRefreshActionPerformed(java.awt.event.ActionEvent evt) {                                           
+      loadClasses();
+    }                                          
     /**
      * @param args the command line arguments
      */
@@ -418,17 +766,20 @@ private void saveBooking(String classID, String className, String date, String t
 
     // V
 
-    // Variables declaration - do not modify//GEN-BEGIN:variables
+    // Variables declaration - do not modify                     
     private javax.swing.JTextField DateField;
     private javax.swing.JTextField SearchField;
     private javax.swing.JButton btnBack;
     private javax.swing.JButton btnBook;
+    private javax.swing.JButton btnRefresh;
     private javax.swing.JButton btnReset;
     private javax.swing.JButton btnSearch;
+    private javax.swing.JComboBox<String> cmbFilter;
     private javax.swing.JLabel jLabel1;
     private javax.swing.JLabel jLabel2;
+    private javax.swing.JLabel jLabel3;
     private javax.swing.JScrollPane jScrollPane1;
     private javax.swing.JTable jTable1;
-    // End of variables declaration//GEN-END:variables
+    // End of variables declaration                   
 }
 
