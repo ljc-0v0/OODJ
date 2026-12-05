@@ -70,9 +70,9 @@ public class AttendanceOfficer extends User{
             }
 
             instructorRows.sort((a, b) -> {
-                int result = a[1].compareToIgnoreCase(b[1]);
+                int result = a[0].compareToIgnoreCase(b[0]);
 
-                return result != 0 ? result : a[0].compareTo(b[0]);
+                return result;
             });
 
             for (String[] row : instructorRows) {
