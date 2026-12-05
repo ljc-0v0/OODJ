@@ -260,60 +260,58 @@ public class MainFrame extends JFrame {
     private JPanel attendance_officerPanel(AttendanceOfficer o){
         JPanel panel = new JPanel(new GridLayout(3,3,8,8));
         JButton viewBtn = new JButton("View Attendance Records");
-        JButton reportBtn = new JButton("Generate Attendance Report");
+        JButton CreportBtn = new JButton("Generate Class Report");
+        JButton SreportBtn = new JButton("Generate Student Report");
         JButton logoutBtn = logoutBtn();
         
         viewBtn.addActionListener(e -> {
-            showPanel("viewClass");
+            showViewClass();
         });
-        reportBtn.addActionListener(e -> {
-            showPanel("GenerateReport");
+        CreportBtn.addActionListener(e -> {
+            showReport();
+        });
+        SreportBtn.addActionListener(e -> {
+            showStudentReport();
         });
 
         
         panel.add(viewBtn);
-        panel.add(reportBtn);
+        panel.add(CreportBtn);
+        panel.add(SreportBtn);
         panel.add(logoutBtn);
         return panel;
     }
 
+    public void showViewClass() {
+        AttendanceOfficer officer = (AttendanceOfficer) currentUser;
+
+        refresh("viewClass", () -> officer.viewClassPanel(this));
+    }
+
     public void showAttendanceList(String classID) {
+        AttendanceOfficer officer = (AttendanceOfficer) currentUser;
 
-        AttendanceOfficer officer =
-            (AttendanceOfficer) currentUser;
-
-        JPanel attendancePanel =
-            officer.viewAttendanceListPanel(this, classID);
-
-        container.add(attendancePanel, "AttendanceList");
-        cards.show(container, "AttendanceList");
+        refresh("AttendanceList",
+                () -> officer.viewAttendanceListPanel(this, classID));
     }
 
     public void showMarkAttendance(String attendanceID) {
+        AttendanceOfficer officer = (AttendanceOfficer) currentUser;
 
-        AttendanceOfficer officer =
-            (AttendanceOfficer) currentUser;
-
-        JPanel markPanel =
-            officer.markAttendance(this, attendanceID);
-
-        container.add(markPanel, "MarkAttendance");
-        cards.show(container, "MarkAttendance");
-
-        container.revalidate();
-        container.repaint();
+        refresh("MarkAttendance",
+                () -> officer.markAttendance(this, attendanceID));
     }
+    
+    public void showStudentReport() {
+        AttendanceOfficer officer = (AttendanceOfficer) currentUser;
 
+        refresh("GenerateStudentReport", () -> officer.generateStudentReportPanel(this));
+    }
+    
     public void showReport() {
         AttendanceOfficer officer = (AttendanceOfficer) currentUser;
 
-        JPanel reportPanel = officer.generateReportPanel(this);
-
-        container.add(reportPanel, "GenerateReport");
-        cards.show(container, "GenerateReport");
-
-        container.revalidate();
-        container.repaint();
+        refresh("GenerateReport", () -> officer.generateReportPanel(this));
     }
     
     private JPanel facility_OfficerPanel(InventoryEquipmentManagement f) {
