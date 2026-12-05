@@ -8,7 +8,7 @@ import java.util.function.*;
 
 public class MainFrame extends JFrame {
 
-    private final User currentUser;
+    private User currentUser;
     private final CardLayout cards = new CardLayout();
     private final JPanel container = new JPanel(cards);
     protected final Deque<String> history = new ArrayDeque<>(); 
@@ -257,29 +257,65 @@ public class MainFrame extends JFrame {
         cards.show(container, "InstructorDetail");
     }
 
-    private JPanel attendance_officerPanel(AttendanceOfficer o){
-        JPanel panel = new JPanel(new GridLayout(3,3,8,8));
-        JButton viewBtn = new JButton("View Attendance Records");
-        JButton CreportBtn = new JButton("Generate Class Report");
-        JButton SreportBtn = new JButton("Generate Student Report");
-        JButton logoutBtn = logoutBtn();
-        
-        viewBtn.addActionListener(e -> {
-            showViewClass();
-        });
-        CreportBtn.addActionListener(e -> {
-            showReport();
-        });
-        SreportBtn.addActionListener(e -> {
-            showStudentReport();
-        });
+    private JPanel attendance_officerPanel(AttendanceOfficer o) {
+        JPanel outer = new JPanel(new BorderLayout());
+        outer.setBackground(new Color(245, 247, 250));
+        outer.setBorder(BorderFactory.createEmptyBorder(30, 40, 30, 40));
 
-        
-        panel.add(viewBtn);
-        panel.add(CreportBtn);
-        panel.add(SreportBtn);
-        panel.add(logoutBtn);
-        return panel;
+        JPanel header = new JPanel(new BorderLayout());
+        header.setOpaque(false);
+        header.setBorder(BorderFactory.createEmptyBorder(0, 0, 25, 0));
+
+        JLabel title = new JLabel("Attendance Officer Dashboard");
+        title.setFont(new Font("Segoe UI", Font.BOLD, 26));
+        title.setForeground(new Color(33, 37, 41));
+
+        JLabel subtitle = new JLabel("Welcome, " + o.getUserName());
+        subtitle.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+        subtitle.setForeground(new Color(108, 117, 125));
+
+        JPanel titleBlock = new JPanel();
+        titleBlock.setOpaque(false);
+        titleBlock.setLayout(new BoxLayout(titleBlock, BoxLayout.Y_AXIS));
+        titleBlock.add(title);
+        titleBlock.add(Box.createVerticalStrut(4));
+        titleBlock.add(subtitle);
+
+        header.add(titleBlock, BorderLayout.WEST);
+
+        JPanel grid = new JPanel(new GridLayout(0, 2, 20, 20));
+        grid.setOpaque(false);
+
+        JButton viewBtn = new JButton("View Attendance Records");
+        viewBtn.addActionListener(e -> showViewClass());
+
+        JButton classReportBtn = new JButton("Generate Class Report");
+        classReportBtn.addActionListener(e -> showReport());
+
+        JButton studentReportBtn = new JButton("Generate Student Report");
+        studentReportBtn.addActionListener(e -> showStudentReport());
+
+        styleCardButton(viewBtn, "📋", "Mark attendance for each class");
+        styleCardButton(classReportBtn, "📊", "Attendance summary by class");
+        styleCardButton(studentReportBtn, "🎓", "Attendance summary by student");
+
+        grid.add(viewBtn);
+        grid.add(classReportBtn);
+        grid.add(studentReportBtn);
+
+        JButton logout = logoutBtn();
+        styleLogoutButton(logout);
+
+        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        bottom.setOpaque(false);
+        bottom.setBorder(BorderFactory.createEmptyBorder(25, 0, 0, 0));
+        bottom.add(logout);
+
+        outer.add(header, BorderLayout.NORTH);
+        outer.add(grid, BorderLayout.CENTER);
+        outer.add(bottom, BorderLayout.SOUTH);
+
+        return outer;
     }
 
     public void showViewClass() {
