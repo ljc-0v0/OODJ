@@ -1,8 +1,12 @@
-
 package com.mycompany.group28assignment;
 
 import javax.swing.*;
+import javax.swing.border.AbstractBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.JTableHeader;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -10,14 +14,31 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
-import javax.swing.table.DefaultTableCellRenderer;
 
 public class EquipmentInventoryStockReport extends JPanel {
 
+    // ===================== MODERN UI CONSTANTS =====================
+    private static final Color BG_PAGE = new Color(245, 247, 250);
+    private static final Color CARD_BG = Color.WHITE;
+    private static final Color BORDER_CLR = new Color(226, 232, 240);
+    private static final Color TEXT_MAIN = new Color(30, 41, 59);
+    private static final Color TEXT_MUTED = new Color(100, 116, 139);
+    private static final Color PRIMARY = new Color(37, 99, 235);
+    private static final Color SUCCESS = new Color(22, 163, 74);
+    private static final Color DANGER = new Color(220, 38, 38);
+    private static final Color SOFT_BLUE = new Color(219, 234, 254);
+    private static final Color SOFT_RED = new Color(254, 226, 226);
+    private static final Color SOFT_GREEN = new Color(220, 252, 231);
+    private static final Color FIELD_BG = new Color(248, 250, 252);
+    private static final Font FONT_BODY = new Font("Segoe UI", Font.PLAIN, 13);
+    private static final Font FONT_LABEL = new Font("Segoe UI", Font.PLAIN, 12);
+    private static final Font FONT_BOLD = new Font("Segoe UI", Font.BOLD, 13);
+    private static final Font FONT_TITLE = new Font("Segoe UI", Font.BOLD, 22);
+    private static final Font FONT_STAT = new Font("Segoe UI", Font.BOLD, 28);
+
     private final MainFrame mainFrame;
 
-    private final Path equipmentFile =
-            Paths.get("data", "equipment.txt");
+    private final Path equipmentFile = Paths.get("data", "equipment.txt");
 
     private final CardLayout pageLayout = new CardLayout();
     private final JPanel pageContainer = new JPanel(pageLayout);
@@ -37,159 +58,307 @@ public class EquipmentInventoryStockReport extends JPanel {
     private JLabel lblMessage;
     private String activeStatusFilter = "";
 
-    private final java.util.List<Object[]> allRecords =
-            new ArrayList<>();
-
-    private final Map<String, java.util.List<Object[]>> groupedRecords =
-            new LinkedHashMap<>();
-
-    private final Map<String, String> displayNames =
-            new LinkedHashMap<>();
+    private final java.util.List<Object[]> allRecords = new ArrayList<>();
+    private final Map<String, java.util.List<Object[]>> groupedRecords = new LinkedHashMap<>();
+    private final Map<String, String> displayNames = new LinkedHashMap<>();
 
     public EquipmentInventoryStockReport(MainFrame mainFrame) {
-
         this.mainFrame = mainFrame;
-
         setLayout(new BorderLayout());
-
+        setBackground(BG_PAGE);
         initializeGUI();
         loadEquipmentData();
     }
 
+    // ===================== UI HELPERS =====================
+    private JPanel card() {
+        return card(new BorderLayout());
+    }
+
+    private JPanel card(LayoutManager lm) {
+        JPanel c = new JPanel(lm);
+        c.setBackground(CARD_BG);
+        c.setBorder(BorderFactory.createCompoundBorder(
+                new RoundedBorder(BORDER_CLR, 12, 1),
+                BorderFactory.createEmptyBorder(20, 22, 20, 22)));
+        return c;
+    }
+
+    private JLabel titleLabel(String text) {
+        JLabel l = new JLabel(text);
+        l.setFont(FONT_TITLE);
+        l.setForeground(TEXT_MAIN);
+        return l;
+    }
+
+    private JLabel subtitleLabel(String text) {
+        JLabel l = new JLabel(text);
+        l.setFont(FONT_BODY);
+        l.setForeground(TEXT_MUTED);
+        return l;
+    }
+
+    private JLabel formLabel(String text) {
+        JLabel l = new JLabel(text);
+        l.setFont(FONT_LABEL);
+        l.setForeground(TEXT_MUTED);
+        return l;
+    }
+
+    private void styleField(JTextField f) {
+        f.setFont(FONT_BODY);
+        f.setForeground(TEXT_MAIN);
+        f.setBackground(FIELD_BG);
+        f.setBorder(BorderFactory.createCompoundBorder(
+                new RoundedBorder(BORDER_CLR, 8, 1),
+                BorderFactory.createEmptyBorder(8, 12, 8, 12)));
+    }
+
+    private JButton primaryBtn(String text) {
+        JButton b = new JButton(text);
+        b.setFont(FONT_BOLD);
+        b.setForeground(Color.WHITE);
+        b.setBackground(PRIMARY);
+        b.setOpaque(true);
+        b.setBorderPainted(false);
+        b.setFocusPainted(false);
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        b.setBorder(BorderFactory.createEmptyBorder(9, 18, 9, 18));
+        return b;
+    }
+
+    private JButton successBtn(String text) {
+        JButton b = primaryBtn(text);
+        b.setBackground(SUCCESS);
+        return b;
+    }
+
+    private JButton ghostBtn(String text) {
+        JButton b = new JButton(text);
+        b.setFont(FONT_BOLD);
+        b.setForeground(TEXT_MAIN);
+        b.setBackground(Color.WHITE);
+        b.setOpaque(true);
+        b.setFocusPainted(false);
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        b.setBorder(BorderFactory.createCompoundBorder(
+                new RoundedBorder(BORDER_CLR, 8, 1),
+                BorderFactory.createEmptyBorder(8, 16, 8, 16)));
+        return b;
+    }
+
+    private void styleTable(JTable t) {
+        t.setFont(FONT_BODY);
+        t.setRowHeight(32);
+        t.setShowGrid(false);
+        t.setIntercellSpacing(new Dimension(0, 0));
+        t.setSelectionBackground(SOFT_BLUE);
+        t.setSelectionForeground(TEXT_MAIN);
+        t.setGridColor(BORDER_CLR);
+
+        JTableHeader h = t.getTableHeader();
+        h.setFont(FONT_BOLD);
+        h.setBackground(FIELD_BG);
+        h.setForeground(TEXT_MAIN);
+        h.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER_CLR));
+        h.setPreferredSize(new Dimension(0, 36));
+        h.setReorderingAllowed(false);
+    }
+
+    private JScrollPane scroll(JComponent view) {
+        JScrollPane s = new JScrollPane(view);
+        s.setBorder(new RoundedBorder(BORDER_CLR, 10, 1));
+        s.getViewport().setBackground(Color.WHITE);
+        s.getVerticalScrollBar().setUnitIncrement(16);
+        s.setBackground(Color.WHITE);
+        return s;
+    }
+
+    private JPanel sectionHeader(String headerTitle, String headerSubtitle) {
+        JPanel p = new JPanel();
+        p.setOpaque(false);
+        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
+        JLabel t = titleLabel(headerTitle);
+        JLabel s = subtitleLabel(headerSubtitle);
+        t.setAlignmentX(Component.LEFT_ALIGNMENT);
+        s.setAlignmentX(Component.LEFT_ALIGNMENT);
+        p.add(t);
+        p.add(Box.createVerticalStrut(4));
+        p.add(s);
+        return p;
+    }
+
+    // ===================== ROUNDED BORDER =====================
+    private static class RoundedBorder extends AbstractBorder {
+
+        private final Color color;
+        private final int radius;
+        private final int thickness;
+
+        RoundedBorder(Color c, int r, int t) {
+            color = c;
+            radius = r;
+            thickness = t;
+        }
+
+        @Override
+        public Insets getBorderInsets(Component c) {
+            return new Insets(thickness, thickness, thickness, thickness);
+        }
+
+        @Override
+        public Insets getBorderInsets(Component c, Insets i) {
+            i.set(thickness, thickness, thickness, thickness);
+            return i;
+        }
+
+        @Override
+        public void paintBorder(Component c, Graphics g, int x, int y, int w, int h) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                    RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(color);
+            g2.setStroke(new BasicStroke(thickness));
+            g2.drawRoundRect(x + thickness / 2, y + thickness / 2,
+                    w - thickness, h - thickness, radius, radius);
+            g2.dispose();
+        }
+    }
+
+    // ===================== DETAIL ROW RENDERER =====================
+    private class DetailRowRenderer extends DefaultTableCellRenderer {
+
+        @Override
+        public Component getTableCellRendererComponent(JTable table, Object value,
+                boolean isSelected, boolean hasFocus, int row, int column) {
+            super.getTableCellRendererComponent(table, value, isSelected, hasFocus,
+                    row, column);
+
+            setFont(FONT_BODY);
+            setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER_CLR),
+                    BorderFactory.createEmptyBorder(0, 12, 0, 12)));
+
+            Object statusObj = table.getValueAt(row, 5);
+            String status = statusObj == null ? "" : statusObj.toString().trim();
+
+            if (isSelected) {
+                setBackground(table.getSelectionBackground());
+                setForeground(table.getSelectionForeground());
+            } else if (status.equalsIgnoreCase("Available")) {
+                setBackground(SOFT_GREEN);
+                setForeground(new Color(22, 101, 52));
+            } else if (status.equalsIgnoreCase("Unavailable")) {
+                setBackground(SOFT_RED);
+                setForeground(new Color(153, 27, 27));
+            } else {
+                setBackground(table.getBackground());
+                setForeground(table.getForeground());
+            }
+            return this;
+        }
+    }
+
+    // ===================== INITIALIZE GUI =====================
     private void initializeGUI() {
 
-        JPanel reportPanel = new JPanel(new BorderLayout(10, 10));
+        pageContainer.setBackground(BG_PAGE);
 
-        JButton btnBack = new JButton("Back");
+        JPanel reportPanel = new JPanel(new BorderLayout(0, 16));
+        reportPanel.setBackground(BG_PAGE);
+        reportPanel.setBorder(BorderFactory.createEmptyBorder(24, 28, 24, 28));
 
-        btnBack.addActionListener(e ->
-                mainFrame.showPanel("Facility Officer")
-        );
+        JPanel headerStack = new JPanel();
+        headerStack.setOpaque(false);
+        headerStack.setLayout(new BoxLayout(headerStack, BoxLayout.Y_AXIS));
 
-        JLabel title = new JLabel(
-                "Equipment Stock Report",
-                SwingConstants.CENTER
-        );
+        JPanel sectionBlock = sectionHeader("Equipment Stock Report",
+                "Overview of stock quantity grouped by equipment type");
+        sectionBlock.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        title.setFont(new Font("Arial", Font.BOLD, 24));
+        txtSearch = new JTextField(22);
+        styleField(txtSearch);
 
-        JPanel topPanel = new JPanel(new BorderLayout());
-        topPanel.add(btnBack, BorderLayout.WEST);
-        topPanel.add(title, BorderLayout.CENTER);
+        JButton btnSearch = primaryBtn("Search");
+        JButton btnRefresh = successBtn("Refresh");
+        JButton btnBack = ghostBtn("← Back");
 
-        topPanel.setBorder(
-                BorderFactory.createEmptyBorder(10, 10, 10, 10)
-        );
+        JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        filters.setOpaque(false);
+        filters.add(formLabel("Search by ID or Name"));
+        filters.add(txtSearch);
+        filters.add(btnSearch);
 
-        reportPanel.add(topPanel, BorderLayout.NORTH);
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        actions.setOpaque(false);
+        actions.add(btnBack);
+        actions.add(btnRefresh);
 
-        JPanel summaryPanel = new JPanel(
-                new GridLayout(1, 4, 10, 10)
-        );
+        JPanel barWrapper = new JPanel(new BorderLayout(10, 0));
+        barWrapper.setOpaque(false);
+        barWrapper.setAlignmentX(Component.LEFT_ALIGNMENT);
+        barWrapper.add(filters, BorderLayout.CENTER);
+        barWrapper.add(actions, BorderLayout.EAST);
 
-        summaryPanel.setBorder(
-                BorderFactory.createTitledBorder("Stock Summary")
-        );
+        lblTotalQuantity = new JLabel("0");
+        lblTotalTypes = new JLabel("0");
+        lblAvailable = new JLabel("0");
+        lblUnavailable = new JLabel("0");
 
-        lblTotalQuantity = new JLabel("0", SwingConstants.CENTER);
-        lblTotalTypes = new JLabel("0", SwingConstants.CENTER);
-        lblAvailable = new JLabel("0", SwingConstants.CENTER);
-        lblUnavailable = new JLabel("0", SwingConstants.CENTER);
+        JPanel summaryWrapper = new JPanel(new GridLayout(1, 4, 16, 0));
+        summaryWrapper.setOpaque(false);
+        summaryWrapper.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        summaryPanel.add(createSummaryCard(
-                "Total Stock Quantity", lblTotalQuantity,
-                Color.WHITE,
-                Color.BLACK
-                ));
-
-        summaryPanel.add(createSummaryCard(
-                "Equipment Types", lblTotalTypes,
-                Color.WHITE,
-                Color.BLACK
-        ));
+        summaryWrapper.add(createSummaryCard(
+                "Total Stock Quantity", lblTotalQuantity, PRIMARY));
+        summaryWrapper.add(createSummaryCard(
+                "Equipment Types", lblTotalTypes, TEXT_MAIN));
 
         JPanel availableCard = createSummaryCard(
-                "Available Stock",
-                lblAvailable,
-                new Color(220, 252, 231),
-                new Color(22, 101, 52)
-        );
-
+                "Available Stock", lblAvailable, SUCCESS);
+        availableCard.setToolTipText("Click to filter Available only");
         makeCardClickable(availableCard, () -> {
-
             if (activeStatusFilter.equals("Available")) {
                 activeStatusFilter = "";
             } else {
                 activeStatusFilter = "Available";
             }
-
             displayGroupedRecords(txtSearch.getText().trim());
-
             lblMessage.setText(
                     activeStatusFilter.isEmpty()
                     ? "Showing all equipment stock."
-                    : "Showing Available equipment only."
-            );
+                    : "Showing Available equipment only.");
         });
-
-        summaryPanel.add(availableCard);
+        summaryWrapper.add(availableCard);
 
         JPanel unavailableCard = createSummaryCard(
-                "Unavailable Stock",
-                lblUnavailable,
-                new Color(254, 226, 226),
-                new Color(153, 27, 27)
-        );
-
+                "Unavailable Stock", lblUnavailable, DANGER);
+        unavailableCard.setToolTipText("Click to filter Unavailable only");
         makeCardClickable(unavailableCard, () -> {
-
             if (activeStatusFilter.equals("Unavailable")) {
                 activeStatusFilter = "";
             } else {
                 activeStatusFilter = "Unavailable";
             }
-
             displayGroupedRecords(txtSearch.getText().trim());
-
             lblMessage.setText(
                     activeStatusFilter.isEmpty()
                     ? "Showing all equipment stock."
-                    : "Showing Unavailable equipment only."
-            );
+                    : "Showing Unavailable equipment only.");
         });
+        summaryWrapper.add(unavailableCard);
 
-        summaryPanel.add(unavailableCard);
+        headerStack.add(sectionBlock);
+        headerStack.add(Box.createVerticalStrut(12));
+        headerStack.add(barWrapper);
+        headerStack.add(Box.createVerticalStrut(16));
+        headerStack.add(summaryWrapper);
 
-        JPanel searchPanel = new JPanel(
-                new FlowLayout(FlowLayout.LEFT)
-        );
+        reportPanel.add(headerStack, BorderLayout.NORTH);
 
-        txtSearch = new JTextField(20);
+        String[] summaryColumns = {"Equipment Name", "Total Quantity"};
 
-        JButton btnSearch = new JButton("Search");
-        JButton btnRefresh = new JButton("Refresh");
-
-        searchPanel.add(
-                new JLabel("Search by Equipment ID or Name:")
-        );
-
-        searchPanel.add(txtSearch);
-        searchPanel.add(btnSearch);
-        searchPanel.add(btnRefresh);
-
-        JPanel upperPanel = new JPanel(new BorderLayout(5, 5));
-
-        upperPanel.add(summaryPanel, BorderLayout.NORTH);
-        upperPanel.add(searchPanel, BorderLayout.SOUTH);
-
-        String[] summaryColumns = {
-            "Equipment Name",
-            "Total Quantity"
-        };
-
-        summaryModel = new DefaultTableModel(
-                summaryColumns, 0
-        ) {
+        summaryModel = new DefaultTableModel(summaryColumns, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
                 return false;
@@ -197,88 +366,62 @@ public class EquipmentInventoryStockReport extends JPanel {
         };
 
         summaryTable = new JTable(summaryModel);
+        styleTable(summaryTable);
+        summaryTable.getColumnModel().getColumn(0).setPreferredWidth(300);
+        summaryTable.getColumnModel().getColumn(1).setPreferredWidth(150);
+        summaryTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
-        summaryTable.setRowHeight(30);
-        summaryTable.setFont(new Font("Arial", Font.PLAIN, 14));
+        summaryTable.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
+                    int viewRow = summaryTable.rowAtPoint(e.getPoint());
+                    if (viewRow < 0) {
+                        return;
+                    }
+                    int modelRow = summaryTable.convertRowIndexToModel(viewRow);
+                    Object nameObj = summaryModel.getValueAt(modelRow, 0);
+                    if (nameObj != null) {
+                        showEquipmentDetails(nameObj.toString());
+                    }
+                }
+            }
+        });
 
-        summaryTable.getColumnModel()
-                .getColumn(0)
-                .setPreferredWidth(300);
+        reportPanel.add(scroll(summaryTable), BorderLayout.CENTER);
 
-        summaryTable.getColumnModel()
-                .getColumn(1)
-                .setPreferredWidth(150);
+        lblMessage = subtitleLabel("Ready");
+        JPanel bottom = new JPanel(new BorderLayout());
+        bottom.setOpaque(false);
+        bottom.setBorder(BorderFactory.createEmptyBorder(4, 4, 0, 4));
+        bottom.add(lblMessage, BorderLayout.WEST);
+        reportPanel.add(bottom, BorderLayout.SOUTH);
 
-        summaryTable.getTableHeader().setReorderingAllowed(false);
+        JPanel detailPanel = new JPanel(new BorderLayout(0, 16));
+        detailPanel.setBackground(BG_PAGE);
+        detailPanel.setBorder(BorderFactory.createEmptyBorder(24, 28, 24, 28));
 
-        JScrollPane summaryScroll = new JScrollPane(summaryTable);
+        JPanel detailTopBar = new JPanel(new BorderLayout(0, 12));
+        detailTopBar.setOpaque(false);
+        detailTopBar.add(sectionHeader("Equipment Details",
+                "Equipment records grouped by type"), BorderLayout.NORTH);
 
-        summaryScroll.setBorder(
-                BorderFactory.createTitledBorder(
-                        "Equipment Stock Summary - Double Click to View Details"
-                )
-        );
+        JButton btnDetailBack = ghostBtn("← Back to Report");
+        btnDetailBack.addActionListener(e -> pageLayout.show(pageContainer, "Report"));
 
-        JPanel centerPanel = new JPanel(new BorderLayout(10, 10));
+        JPanel detailActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        detailActions.setOpaque(false);
+        detailActions.add(btnDetailBack);
+        detailTopBar.add(detailActions, BorderLayout.SOUTH);
 
-        centerPanel.setBorder(
-                BorderFactory.createEmptyBorder(0, 10, 0, 10)
-        );
-
-        centerPanel.add(upperPanel, BorderLayout.NORTH);
-        centerPanel.add(summaryScroll, BorderLayout.CENTER);
-
-        reportPanel.add(centerPanel, BorderLayout.CENTER);
-
-        lblMessage = new JLabel("Ready");
-
-        lblMessage.setBorder(
-                BorderFactory.createEmptyBorder(5, 10, 10, 10)
-        );
-
-        reportPanel.add(lblMessage, BorderLayout.SOUTH);
-
-        JPanel detailPanel = new JPanel(new BorderLayout(10, 10));
-
-        JButton btnDetailBack = new JButton("Back");
-
-        btnDetailBack.addActionListener(e ->
-                pageLayout.show(pageContainer, "Report")
-        );
-
-        JLabel detailTitle = new JLabel(
-                "Equipment Details",
-                SwingConstants.CENTER
-        );
-
-        detailTitle.setFont(new Font("Arial", Font.BOLD, 24));
-
-        JPanel detailTopPanel = new JPanel(new BorderLayout());
-
-        detailTopPanel.add(btnDetailBack, BorderLayout.WEST);
-        detailTopPanel.add(detailTitle, BorderLayout.CENTER);
-
-        detailTopPanel.setBorder(
-                BorderFactory.createEmptyBorder(10, 10, 10, 10)
-        );
-
-        detailPanel.add(detailTopPanel, BorderLayout.NORTH);
+        detailPanel.add(detailTopBar, BorderLayout.NORTH);
 
         String[] detailColumns = {
-            "Equipment ID",
-            "Equipment Name",
-            "Category",
-            "Description",
-            "Quantity",
-            "Status",
-            "Location",
-            "Updated Date",
-            "Added By"
+            "Equipment ID", "Equipment Name", "Category", "Description",
+            "Quantity", "Status", "Location", "Updated Date", "Added By"
         };
 
-        detailModel = new DefaultTableModel(
-                detailColumns, 0
-        ) {
+        detailModel = new DefaultTableModel(detailColumns, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
                 return false;
@@ -286,109 +429,17 @@ public class EquipmentInventoryStockReport extends JPanel {
         };
 
         detailTable = new JTable(detailModel);
-
-        detailTable.setDefaultRenderer(
-                Object.class,
-                new DefaultTableCellRenderer() {
-
-            @Override
-            public Component getTableCellRendererComponent(
-                    JTable table,
-                    Object value,
-                    boolean isSelected,
-                    boolean hasFocus,
-                    int row,
-                    int column) {
-
-                Component component =
-                        super.getTableCellRendererComponent(
-                                table,
-                                value,
-                                isSelected,
-                                hasFocus,
-                                row,
-                                column
-                        );
-
-                String status = String.valueOf(
-                        table.getValueAt(row, 5)
-                ).trim();
-
-                if (isSelected) {
-
-                    component.setBackground(
-                            table.getSelectionBackground()
-                    );
-
-                    component.setForeground(
-                            table.getSelectionForeground()
-                    );
-
-                } else if (status.equalsIgnoreCase("Available")) {
-
-                    component.setBackground(
-                            new Color(220, 252, 231)
-                    );
-
-                    component.setForeground(
-                            new Color(22, 101, 52)
-                    );
-
-                } else if (status.equalsIgnoreCase("Unavailable")) {
-
-                    component.setBackground(
-                            new Color(254, 226, 226)
-                    );
-
-                    component.setForeground(
-                            new Color(153, 27, 27)
-                    );
-
-                } else {
-
-                    component.setBackground(
-                            table.getBackground()
-                    );
-
-                    component.setForeground(
-                            table.getForeground()
-                    );
-                }
-
-                return component;
-            }
-        });
-
-        detailTable.setRowHeight(25);
+        styleTable(detailTable);
+        detailTable.setDefaultRenderer(Object.class, new DetailRowRenderer());
+        detailTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         detailTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
-        
-        int[] widths = {
-            100, 160, 110, 200, 80, 110, 100, 110, 120
-        };
 
+        int[] widths = {100, 160, 110, 200, 80, 110, 100, 110, 120};
         for (int i = 0; i < widths.length; i++) {
-            detailTable.getColumnModel()
-                    .getColumn(i)
-                    .setPreferredWidth(widths[i]);
+            detailTable.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         }
 
-        JScrollPane detailScroll = new JScrollPane(detailTable);
-
-        detailScroll.setBorder(
-                BorderFactory.createTitledBorder(
-                        "Equipment Records"
-                )
-        );
-
-        JPanel detailCenter = new JPanel(new BorderLayout());
-
-        detailCenter.setBorder(
-                BorderFactory.createEmptyBorder(0, 10, 10, 10)
-        );
-
-        detailCenter.add(detailScroll, BorderLayout.CENTER);
-
-        detailPanel.add(detailCenter, BorderLayout.CENTER);
+        detailPanel.add(scroll(detailTable), BorderLayout.CENTER);
 
         pageContainer.add(reportPanel, "Report");
         pageContainer.add(detailPanel, "Details");
@@ -397,24 +448,19 @@ public class EquipmentInventoryStockReport extends JPanel {
 
         btnSearch.addActionListener(e -> searchEquipment());
 
-        txtSearch.getDocument().addDocumentListener(
-                new javax.swing.event.DocumentListener() {
-
+        txtSearch.getDocument().addDocumentListener(new DocumentListener() {
             @Override
-            public void insertUpdate(
-                    javax.swing.event.DocumentEvent e) {
+            public void insertUpdate(DocumentEvent e) {
                 searchEquipment();
             }
 
             @Override
-            public void removeUpdate(
-                    javax.swing.event.DocumentEvent e) {
+            public void removeUpdate(DocumentEvent e) {
                 searchEquipment();
             }
 
             @Override
-            public void changedUpdate(
-                    javax.swing.event.DocumentEvent e) {
+            public void changedUpdate(DocumentEvent e) {
                 searchEquipment();
             }
         });
@@ -424,96 +470,45 @@ public class EquipmentInventoryStockReport extends JPanel {
             txtSearch.setText("");
             loadEquipmentData();
         });
-        
-        summaryTable.addMouseListener(new MouseAdapter() {
 
-            @Override
-            public void mouseClicked(MouseEvent e) {
-
-                if (e.getClickCount() == 2) {
-
-                    int selectedRow =
-                            summaryTable.getSelectedRow();
-
-                    if (selectedRow != -1) {
-
-                        String equipmentName =
-                                summaryModel.getValueAt(
-                                        selectedRow, 0
-                                ).toString();
-
-                        showEquipmentDetails(equipmentName);
-                    }
-                }
-            }
-        });
+        btnBack.addActionListener(e -> mainFrame.showPanel("Facility Officer"));
     }
 
-    private JPanel createSummaryCard(
-            String title,
-            JLabel valueLabel,
-            Color backgroundColor,
-            Color textColor) {
+    private JPanel createSummaryCard(String title, JLabel valueLabel, Color valueColor) {
 
-        JPanel panel = new JPanel(new BorderLayout(5, 5));
+        JPanel p = new JPanel(new BorderLayout(0, 6));
+        p.setBackground(CARD_BG);
+        p.setBorder(BorderFactory.createCompoundBorder(
+                new RoundedBorder(BORDER_CLR, 12, 1),
+                BorderFactory.createEmptyBorder(14, 18, 14, 18)));
 
-        panel.setBackground(backgroundColor);
+        JLabel t = new JLabel(title);
+        t.setFont(FONT_LABEL);
+        t.setForeground(TEXT_MUTED);
 
-        panel.setBorder(
-                BorderFactory.createLineBorder(Color.GRAY)
-        );
+        valueLabel.setFont(FONT_STAT);
+        valueLabel.setForeground(valueColor);
+        valueLabel.setHorizontalAlignment(SwingConstants.LEFT);
 
-        JLabel titleLabel = new JLabel(
-                title,
-                SwingConstants.CENTER
-        );
-
-        titleLabel.setFont(
-                new Font("Arial", Font.BOLD, 13)
-        );
-
-        titleLabel.setForeground(textColor);
-        titleLabel.setOpaque(true);
-        titleLabel.setBackground(backgroundColor);
-
-        valueLabel.setFont(
-                new Font("Arial", Font.BOLD, 22)
-        );
-
-        valueLabel.setForeground(textColor);
-        valueLabel.setOpaque(true);
-        valueLabel.setBackground(backgroundColor);
-
-        panel.add(titleLabel, BorderLayout.NORTH);
-        panel.add(valueLabel, BorderLayout.CENTER);
-
-        return panel;
+        p.add(t, BorderLayout.NORTH);
+        p.add(valueLabel, BorderLayout.CENTER);
+        return p;
     }
-    
-    private void makeCardClickable(
-            JPanel card,
-            Runnable action) {
+
+    private void makeCardClickable(JPanel card, Runnable action) {
 
         MouseAdapter mouseAdapter = new MouseAdapter() {
-
             @Override
             public void mouseClicked(MouseEvent e) {
                 action.run();
             }
         };
 
-        card.setCursor(
-                new Cursor(Cursor.HAND_CURSOR)
-        );
-
+        card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         card.addMouseListener(mouseAdapter);
 
         for (Component component : card.getComponents()) {
-
-            component.setCursor(
-                    new Cursor(Cursor.HAND_CURSOR)
-            );
-
+            component.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             component.addMouseListener(mouseAdapter);
         }
     }
@@ -538,9 +533,7 @@ public class EquipmentInventoryStockReport extends JPanel {
 
                 updateSummary(0, 0, 0, 0);
 
-                lblMessage.setText(
-                        "equipment.txt was not found."
-                );
+                lblMessage.setText("equipment.txt was not found.");
 
                 JOptionPane.showMessageDialog(
                         this,
@@ -548,13 +541,11 @@ public class EquipmentInventoryStockReport extends JPanel {
                         "File Error",
                         JOptionPane.ERROR_MESSAGE
                 );
-
                 return;
             }
 
             for (String line : Files.readAllLines(
-                    equipmentFile,
-                    StandardCharsets.UTF_8)) {
+                    equipmentFile, StandardCharsets.UTF_8)) {
 
                 if (line.trim().isEmpty()) {
                     continue;
@@ -575,11 +566,8 @@ public class EquipmentInventoryStockReport extends JPanel {
                 }
 
                 int quantity;
-
                 try {
-                    quantity = Integer.parseInt(
-                            data[4].trim()
-                    );
+                    quantity = Integer.parseInt(data[4].trim());
                 } catch (NumberFormatException ex) {
                     quantity = 0;
                 }
@@ -609,13 +597,8 @@ public class EquipmentInventoryStockReport extends JPanel {
                 equipmentTypes.add(name.toLowerCase(Locale.ROOT));
 
                 String groupKey = name.toLowerCase(Locale.ROOT);
-
-                groupedRecords.putIfAbsent(
-                        groupKey, new ArrayList<>()
-                );
-
+                groupedRecords.putIfAbsent(groupKey, new ArrayList<>());
                 groupedRecords.get(groupKey).add(record);
-
                 displayNames.putIfAbsent(groupKey, name);
             }
 
@@ -629,8 +612,7 @@ public class EquipmentInventoryStockReport extends JPanel {
             displayGroupedRecords("");
 
             lblMessage.setText(
-                    "Successfully loaded "
-                    + allRecords.size()
+                    "Successfully loaded " + allRecords.size()
                     + " equipment records."
             );
 
@@ -638,15 +620,12 @@ public class EquipmentInventoryStockReport extends JPanel {
 
             JOptionPane.showMessageDialog(
                     this,
-                    "Error reading equipment.txt:\n"
-                    + ex.getMessage(),
+                    "Error reading equipment.txt:\n" + ex.getMessage(),
                     "File Error",
                     JOptionPane.ERROR_MESSAGE
             );
 
-            lblMessage.setText(
-                    "Error loading equipment records."
-            );
+            lblMessage.setText("Error loading equipment records.");
         }
     }
 
@@ -658,11 +637,8 @@ public class EquipmentInventoryStockReport extends JPanel {
 
         for (String groupKey : groupedRecords.keySet()) {
 
-            java.util.List<Object[]> records =
-                    groupedRecords.get(groupKey);
-
-            String equipmentName =
-                    displayNames.get(groupKey);
+            java.util.List<Object[]> records = groupedRecords.get(groupKey);
+            String equipmentName = displayNames.get(groupKey);
 
             int total = 0;
             boolean matched = false;
@@ -670,9 +646,7 @@ public class EquipmentInventoryStockReport extends JPanel {
             for (Object[] record : records) {
 
                 int quantity = (int) record[4];
-
                 String id = record[0].toString();
-
                 String status = record[5].toString().trim();
 
                 boolean statusMatched =
@@ -682,22 +656,16 @@ public class EquipmentInventoryStockReport extends JPanel {
                 boolean searchMatched =
                         search.isEmpty()
                         || id.toLowerCase(Locale.ROOT).contains(search)
-                        || equipmentName.toLowerCase(Locale.ROOT)
-                                .contains(search);
+                        || equipmentName.toLowerCase(Locale.ROOT).contains(search);
 
                 if (statusMatched && searchMatched) {
-
                     total += quantity;
                     matched = true;
                 }
             }
 
             if (matched) {
-
-                summaryModel.addRow(new Object[]{
-                    equipmentName,
-                    total
-                });
+                summaryModel.addRow(new Object[]{equipmentName, total});
             }
         }
     }
@@ -709,29 +677,22 @@ public class EquipmentInventoryStockReport extends JPanel {
         displayGroupedRecords(keyword);
 
         if (keyword.isEmpty()) {
-
-            lblMessage.setText(
-                    "Showing all equipment stock groups."
-            );
-
+            lblMessage.setText("Showing all equipment stock groups.");
         } else {
-
             lblMessage.setText(
                     summaryModel.getRowCount()
                     + " matching equipment type(s) found."
             );
         }
     }
-    
+
     private void showEquipmentDetails(String equipmentName) {
 
         detailModel.setRowCount(0);
 
-        String groupKey =
-                equipmentName.toLowerCase(Locale.ROOT);
+        String groupKey = equipmentName.toLowerCase(Locale.ROOT);
 
-        java.util.List<Object[]> records =
-                groupedRecords.get(groupKey);
+        java.util.List<Object[]> records = groupedRecords.get(groupKey);
 
         if (records == null) {
             return;
@@ -745,10 +706,7 @@ public class EquipmentInventoryStockReport extends JPanel {
                     || status.equalsIgnoreCase(activeStatusFilter)) {
 
                 Object[] displayRecord = record.clone();
-
-                displayRecord[8] =
-                        getUsernameById(record[8].toString());
-
+                displayRecord[8] = getUsernameById(record[8].toString());
                 detailModel.addRow(displayRecord);
             }
         }
@@ -756,29 +714,13 @@ public class EquipmentInventoryStockReport extends JPanel {
         pageLayout.show(pageContainer, "Details");
     }
 
-    private void updateSummary(
-            int total,
-            int types,
-            int available,
-            int unavailable) {
-
-        lblTotalQuantity.setText(
-                String.valueOf(total)
-        );
-
-        lblTotalTypes.setText(
-                String.valueOf(types)
-        );
-
-        lblAvailable.setText(
-                String.valueOf(available)
-        );
-
-        lblUnavailable.setText(
-                String.valueOf(unavailable)
-        );
+    private void updateSummary(int total, int types, int available, int unavailable) {
+        lblTotalQuantity.setText(String.valueOf(total));
+        lblTotalTypes.setText(String.valueOf(types));
+        lblAvailable.setText(String.valueOf(available));
+        lblUnavailable.setText(String.valueOf(unavailable));
     }
-    
+
     private String getUsernameById(String id) {
 
         if (id == null || id.trim().isEmpty()) {
@@ -786,19 +728,15 @@ public class EquipmentInventoryStockReport extends JPanel {
         }
 
         try {
-
             java.util.List<String> lines = Files.readAllLines(
-                    Paths.get("users.txt"),
+                    Paths.get("data/users.txt"),
                     StandardCharsets.UTF_8
             );
 
             for (String line : lines) {
-
                 String[] parts = line.split("\\|", -1);
 
-                if (parts.length >= 2
-                        && id.trim().equals(parts[0].trim())) {
-
+                if (parts.length >= 2 && id.trim().equals(parts[0].trim())) {
                     return parts[1].trim();
                 }
             }
