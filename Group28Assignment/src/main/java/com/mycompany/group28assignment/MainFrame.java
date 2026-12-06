@@ -1,8 +1,9 @@
-
 package com.mycompany.group28assignment;
+
 import static com.mycompany.group28assignment.Group28Assignment.login;
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.*;
 import java.util.*;
 import java.util.function.*;
 
@@ -11,30 +12,36 @@ public class MainFrame extends JFrame {
     private User currentUser;
     private final CardLayout cards = new CardLayout();
     private final JPanel container = new JPanel(cards);
-    protected final Deque<String> history = new ArrayDeque<>(); 
+    protected final Deque<String> history = new ArrayDeque<>();
     private final Map<String, JPanel> cardMap = new HashMap<>();
+
+    // Palette (matches Manager UI)
+    private static final Color BG_PAGE = new Color(245, 247, 250);
+    private static final Color CARD_BG = Color.WHITE;
+    private static final Color BORDER_CLR = new Color(226, 232, 240);
+    private static final Color TEXT_MAIN = new Color(30, 41, 59);
+    private static final Color TEXT_MUTED = new Color(100, 116, 139);
+    private static final Color ACCENT = new Color(37, 99, 235);
 
     public MainFrame(User currentUser) {
         super("System");
-
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(900, 600);
+        setSize(1000, 800);
         setLocationRelativeTo(null);
-
-        this.currentUser = currentUser;
         add(container);
 
+        this.currentUser = currentUser;
+
         if (currentUser instanceof Manager m) {
-            // Create panels
             JPanel managerPanel = managerPanel(m);
 
-            // Register each panel under a name
             cardMap.put("Manager", managerPanel);
             cardMap.put("CreateManager", m.createManagerPanel(this));
             cardMap.put("ViewManager", m.loadManagerPanel(this));
             cardMap.put("ViewStaff", m.loadStaffPanel(this));
             cardMap.put("ViewInstructor", m.loadInstructorPanel(this));
-            
+            cardMap.put("ViewRevenue", m.revenueDashboardPanel(this));
+
             container.add(managerPanel, "Manager");
             container.add(m.createManagerPanel(this), "CreateManager");
             container.add(m.loadManagerPanel(this), "ViewManager");
@@ -42,8 +49,10 @@ public class MainFrame extends JFrame {
             container.add(m.loadAdminPanel(this), "ViewAdmin");
             container.add(m.loadStaffPanel(this), "ViewStaff");
             container.add(m.loadInstructorPanel(this), "ViewInstructor");
-            cards.show(container, "Manager"); 
-        }  else if (currentUser instanceof AttendanceOfficer o) {
+            container.add(m.revenueDashboardPanel(this), "ViewRevenue");
+            cards.show(container, "Manager");
+
+        } else if (currentUser instanceof AttendanceOfficer o) {
 
             JPanel attendanceOfficerPanel = attendance_officerPanel(o);
 
@@ -71,7 +80,7 @@ public class MainFrame extends JFrame {
             container.add(stockReportPanel, "Equipment Stock Report");
 
             cards.show(container, "Facility Officer");
-            
+
         } else if (currentUser instanceof Instructor i) {
 
             JPanel instructorPanel = instructorPanel(i);
@@ -93,66 +102,69 @@ public class MainFrame extends JFrame {
         }
     }
 
-  private JPanel managerPanel(Manager m) {
-        // Outer panel with soft background
-        JPanel outer = new JPanel(new BorderLayout());
-        outer.setBackground(new Color(245, 247, 250));
+    private JPanel managerPanel(Manager m) {
+        JPanel outer = new JPanel(new BorderLayout(0, 20));
+        outer.setBackground(BG_PAGE);
         outer.setBorder(BorderFactory.createEmptyBorder(30, 40, 30, 40));
 
         // ---- Header ----
-        JPanel header = new JPanel(new BorderLayout());
-        header.setOpaque(false);
-        header.setBorder(BorderFactory.createEmptyBorder(0, 0, 25, 0));
-
         JLabel title = new JLabel("Manager Dashboard");
         title.setFont(new Font("Segoe UI", Font.BOLD, 26));
-        title.setForeground(new Color(33, 37, 41));
+        title.setForeground(TEXT_MAIN);
 
         JLabel subtitle = new JLabel("Welcome, " + m.getUserName());
         subtitle.setFont(new Font("Segoe UI", Font.PLAIN, 14));
-        subtitle.setForeground(new Color(108, 117, 125));
+        subtitle.setForeground(TEXT_MUTED);
 
         JPanel titleBlock = new JPanel();
         titleBlock.setOpaque(false);
         titleBlock.setLayout(new BoxLayout(titleBlock, BoxLayout.Y_AXIS));
+        title.setAlignmentX(Component.LEFT_ALIGNMENT);
+        subtitle.setAlignmentX(Component.LEFT_ALIGNMENT);
         titleBlock.add(title);
         titleBlock.add(Box.createVerticalStrut(4));
         titleBlock.add(subtitle);
 
+        JPanel header = new JPanel(new BorderLayout());
+        header.setOpaque(false);
+        header.setBorder(BorderFactory.createEmptyBorder(0, 0, 20, 0));
         header.add(titleBlock, BorderLayout.WEST);
 
-        // ---- Card grid for actions ----
-        JPanel grid = new JPanel(new GridLayout(0, 2, 20, 20));
+        // ---- Card grid ----
+        JPanel grid = new JPanel(new GridLayout(0, 3, 20, 20));
         grid.setOpaque(false);
 
         JButton loadManagerBtn = new JButton("Manage Managers");
-        loadManagerBtn.addActionListener(e -> showPanel("ViewManager"));
-
         JButton loadAdminBtn = new JButton("Manage Administrators");
-        loadAdminBtn.addActionListener(e -> showPanel("ViewAdmin"));
-        
         JButton loadStaffBtn = new JButton("Manage Staff");
-        loadStaffBtn.addActionListener(e -> showPanel("ViewStaff"));
-        
         JButton loadInstructorBtn = new JButton("View Comments");
-        loadInstructorBtn.addActionListener(e -> showPanel("ViewInstructor"));
+        JButton loadRevenueBtn = new JButton("View Revenue");
 
-        styleCardButton(loadManagerBtn, "👥", "Manage manager accounts");
-        styleCardButton(loadAdminBtn, "🛡️", "Manage administrator accounts");
-        styleCardButton(loadStaffBtn, "🛡️", "Manage Staff");
-        styleCardButton(loadInstructorBtn, "🛡️", "View Comments");
+        loadManagerBtn.addActionListener(e -> showPanel("ViewManager"));
+        loadAdminBtn.addActionListener(e -> showPanel("ViewAdmin"));
+        loadStaffBtn.addActionListener(e -> showPanel("ViewStaff"));
+        loadInstructorBtn.addActionListener(e -> showPanel("ViewInstructor"));
+        loadRevenueBtn.addActionListener(e -> showPanel("ViewRevenue"));
+
+        styleCardButton(loadManagerBtn);
+        styleCardButton(loadAdminBtn);
+        styleCardButton(loadStaffBtn);
+        styleCardButton(loadInstructorBtn);
+        styleCardButton(loadRevenueBtn);
 
         grid.add(loadManagerBtn);
         grid.add(loadAdminBtn);
         grid.add(loadStaffBtn);
         grid.add(loadInstructorBtn);
+        grid.add(loadRevenueBtn);
 
+        // ---- Logout ----
         JButton logout = logoutBtn();
         styleLogoutButton(logout);
 
-        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         bottom.setOpaque(false);
-        bottom.setBorder(BorderFactory.createEmptyBorder(25, 0, 0, 0));
+        bottom.setBorder(BorderFactory.createEmptyBorder(20, 0, 0, 0));
         bottom.add(logout);
 
         outer.add(header, BorderLayout.NORTH);
@@ -162,58 +174,47 @@ public class MainFrame extends JFrame {
         return outer;
     }
 
-// ---- Helper: nice card-style button ----
-    private void styleCardButton(JButton btn, String icon, String description) {
+    // ---- Clean card button: label only, no icons or descriptions ----
+    private void styleCardButton(JButton btn) {
         btn.setLayout(new BorderLayout());
-        btn.setBackground(Color.WHITE);
+        btn.setBackground(CARD_BG);
+        btn.setForeground(TEXT_MAIN);
         btn.setFocusPainted(false);
         btn.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(222, 226, 230), 1, true),
-                BorderFactory.createEmptyBorder(20, 20, 20, 20)
-        ));
+                BorderFactory.createLineBorder(BORDER_CLR, 1, true),
+                BorderFactory.createEmptyBorder(30, 20, 30, 20)));
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         btn.setFont(new Font("Segoe UI", Font.BOLD, 16));
-        btn.setForeground(new Color(33, 37, 41));
 
-        JLabel iconLabel = new JLabel(icon);
-        iconLabel.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 34));
-
-        JLabel textLabel = new JLabel("<html><div style='width:160px;'>"
-                + btn.getText()
-                + "<br><span style='font-weight:normal;font-size:11px;color:#6c757d;'>"
-                + description + "</span></div></html>");
-
-        JPanel content = new JPanel();
-        content.setOpaque(false);
-        content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
-        iconLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        textLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        content.add(iconLabel);
-        content.add(Box.createVerticalStrut(10));
-        content.add(textLabel);
+        // Centered text only
+        JLabel label = new JLabel(btn.getText(), SwingConstants.CENTER);
+        label.setFont(new Font("Segoe UI", Font.BOLD, 16));
+        label.setForeground(TEXT_MAIN);
 
         btn.removeAll();
-        btn.add(content, BorderLayout.CENTER);
+        btn.add(label, BorderLayout.CENTER);
 
         // Hover effect
-        btn.addMouseListener(new java.awt.event.MouseAdapter() {
-            public void mouseEntered(java.awt.event.MouseEvent evt) {
-                btn.setBackground(new Color(248, 249, 250));
+        btn.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                btn.setBackground(new Color(248, 250, 252));
                 btn.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(new Color(13, 110, 253), 1, true),
-                        BorderFactory.createEmptyBorder(20, 20, 20, 20)));
+                        BorderFactory.createLineBorder(ACCENT, 1, true),
+                        BorderFactory.createEmptyBorder(30, 20, 30, 20)));
             }
 
-            public void mouseExited(java.awt.event.MouseEvent evt) {
-                btn.setBackground(Color.WHITE);
+            @Override
+            public void mouseExited(MouseEvent e) {
+                btn.setBackground(CARD_BG);
                 btn.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(new Color(222, 226, 230), 1, true),
-                        BorderFactory.createEmptyBorder(20, 20, 20, 20)));
+                        BorderFactory.createLineBorder(BORDER_CLR, 1, true),
+                        BorderFactory.createEmptyBorder(30, 20, 30, 20)));
             }
         });
     }
 
-// ---- Helper: subtle logout button ----
+    // ---- Subtle logout button ----
     private void styleLogoutButton(JButton btn) {
         btn.setBackground(new Color(220, 53, 69));
         btn.setForeground(Color.WHITE);
@@ -223,25 +224,19 @@ public class MainFrame extends JFrame {
         btn.setBorder(BorderFactory.createEmptyBorder(10, 24, 10, 24));
         btn.setOpaque(true);
     }
-    
+
     public void showEditManagerPanel(String uid) {
-
         Manager manager = (Manager) currentUser;
-
-        JPanel editManagerPanel
-                = manager.editManagerPanel(this, uid);
+        JPanel editManagerPanel = manager.editManagerPanel(this, uid);
 
         container.add(editManagerPanel, "EditManagerPanel");
         cardMap.put("EditManagerPanel", editManagerPanel);
         cards.show(container, "EditManagerPanel");
     }
-    
+
     public void showEditAdminPanel(String uid) {
-
         Manager manager = (Manager) currentUser;
-
-        JPanel editAdminPanel
-                = manager.editAdminPanel(this, uid);
+        JPanel editAdminPanel = manager.editAdminPanel(this, uid);
 
         container.add(editAdminPanel, "EditAdminPanel");
         cardMap.put("EditAdminPanel", editAdminPanel);
@@ -256,6 +251,10 @@ public class MainFrame extends JFrame {
         container.add(detail, "InstructorDetail");
         cards.show(container, "InstructorDetail");
     }
+
+    // ============================================================
+    // Non-Manager role panels (unchanged from the previous file)
+    // ============================================================
 
     private JPanel attendance_officerPanel(AttendanceOfficer o) {
         JPanel outer = new JPanel(new BorderLayout());
@@ -295,9 +294,13 @@ public class MainFrame extends JFrame {
         JButton studentReportBtn = new JButton("Generate Student Report");
         studentReportBtn.addActionListener(e -> showStudentReport());
 
-        styleCardButton(viewBtn, "📋", "Mark attendance for each class");
-        styleCardButton(classReportBtn, "📊", "Attendance summary by class");
-        styleCardButton(studentReportBtn, "🎓", "Attendance summary by student");
+        // NOTE: the old file called the icon/description overload of
+        // styleCardButton, which no longer exists in the new file.
+        // To keep non-Manager code compiling without touching the
+        // Manager-style helper, we reuse styleCardButton(JButton).
+        styleCardButton(viewBtn);
+        styleCardButton(classReportBtn);
+        styleCardButton(studentReportBtn);
 
         grid.add(viewBtn);
         grid.add(classReportBtn);
@@ -320,67 +323,47 @@ public class MainFrame extends JFrame {
 
     public void showViewClass() {
         AttendanceOfficer officer = (AttendanceOfficer) currentUser;
-
         refresh("viewClass", () -> officer.viewClassPanel(this));
     }
 
     public void showAttendanceList(String classID) {
         AttendanceOfficer officer = (AttendanceOfficer) currentUser;
-
         refresh("AttendanceList",
                 () -> officer.viewAttendanceListPanel(this, classID));
     }
 
     public void showMarkAttendance(String attendanceID) {
         AttendanceOfficer officer = (AttendanceOfficer) currentUser;
-
         refresh("MarkAttendance",
                 () -> officer.markAttendance(this, attendanceID));
     }
-    
+
     public void showStudentReport() {
         AttendanceOfficer officer = (AttendanceOfficer) currentUser;
-
         refresh("GenerateStudentReport", () -> officer.generateStudentReportPanel(this));
     }
-    
+
     public void showReport() {
         AttendanceOfficer officer = (AttendanceOfficer) currentUser;
-
         refresh("GenerateReport", () -> officer.generateReportPanel(this));
     }
-    
-    private JPanel facility_OfficerPanel(InventoryEquipmentManagement f) {
 
+    private JPanel facility_OfficerPanel(InventoryEquipmentManagement f) {
         JPanel panel = new JPanel(new GridLayout(0, 1, 8, 8));
 
         JLabel title = new JLabel(
                 "Facility Officer Dashboard",
                 SwingConstants.CENTER
         );
-
         title.setFont(new Font("Arial", Font.BOLD, 24));
 
-        JButton loadFacility_OfficerBtn =
-                new JButton("View Equipment Inventory");
+        JButton loadFacility_OfficerBtn = new JButton("View Equipment Inventory");
+        JButton problemBtn = new JButton("Facility Problem Management");
+        JButton stockReportBtn = new JButton("Equipment Stock Report");
 
-        JButton problemBtn =
-                new JButton("Facility Problem Management");
-
-        JButton stockReportBtn =
-                new JButton("Equipment Stock Report");
-
-        loadFacility_OfficerBtn.addActionListener(e ->
-                showPanel("View Equipment Inventory")
-        );
-
-        problemBtn.addActionListener(e ->
-                showPanel("Facility Problem Management")
-        );
-
-        stockReportBtn.addActionListener(e ->
-                showPanel("Equipment Stock Report")
-        );
+        loadFacility_OfficerBtn.addActionListener(e -> showPanel("View Equipment Inventory"));
+        problemBtn.addActionListener(e -> showPanel("Facility Problem Management"));
+        stockReportBtn.addActionListener(e -> showPanel("Equipment Stock Report"));
 
         panel.add(title);
         panel.add(loadFacility_OfficerBtn);
@@ -390,33 +373,23 @@ public class MainFrame extends JFrame {
 
         return panel;
     }
-    
-    private JPanel instructorPanel(Instructor i) {
 
+    private JPanel instructorPanel(Instructor i) {
         JPanel panel = new JPanel(new GridLayout(0, 1, 8, 8));
 
         JLabel title = new JLabel(
                 "Instructor Dashboard",
                 SwingConstants.CENTER
         );
-
         title.setFont(new Font("Arial", Font.BOLD, 24));
 
         JButton scheduleBtn = new JButton("Manage Schedule");
         JButton facilityBtn = new JButton("Manage Facility Problems");
         JButton ratingBtn = new JButton("View Ratings");
 
-        scheduleBtn.addActionListener(e -> {
-            showPanel("Schedule");
-        });
-
-        facilityBtn.addActionListener(e -> {
-            showPanel("Facility Problems");
-        });
-
-        ratingBtn.addActionListener(e -> {
-            showPanel("Ratings");
-        });
+        scheduleBtn.addActionListener(e -> showPanel("Schedule"));
+        facilityBtn.addActionListener(e -> showPanel("Facility Problems"));
+        ratingBtn.addActionListener(e -> showPanel("Ratings"));
 
         panel.add(title);
         panel.add(scheduleBtn);
@@ -427,11 +400,9 @@ public class MainFrame extends JFrame {
         return panel;
     }
 
-    public void showPanel(String name) {
-        cards.show(container, name);
-    }
+    // ============================================================
 
-    private JButton logoutBtn(){
+    private JButton logoutBtn() {
         JButton logoutBtn = new JButton("Logout");
         logoutBtn.addActionListener(e -> {
             this.currentUser = null;
@@ -441,12 +412,21 @@ public class MainFrame extends JFrame {
         return logoutBtn;
     }
 
+    public void showPanel(String name) {
+        cards.show(container, name);
+    }
+
+    public void back() {
+        String previous = history.pop();
+        showPanel(previous);
+    }
+
     public void refresh(String name, Supplier<JPanel> builder) {
         JPanel old = cardMap.get(name);
         if (old != null) {
             container.remove(old);
         }
-        JPanel fresh = builder.get();    
+        JPanel fresh = builder.get();
         cardMap.put(name, fresh);
         container.add(fresh, name);
         cards.show(container, name);
