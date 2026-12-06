@@ -10,8 +10,11 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.border.AbstractBorder;
+import javax.swing.table.JTableHeader;
 
 public class InventoryEquipmentManagement extends User{
+    
     private MainFrame mainFrame;
     private String currentUserID;
     
@@ -71,7 +74,6 @@ public class InventoryEquipmentManagement extends User{
     private JTable equipmentTable;
     private DefaultTableModel tableModel;
     private JLabel lblMessage;
-    private JPanel formPanel;
     private JDialog addDialog;
     private JSpinner spnNumberOfItems;
     private JLabel lblNumberOfItems;
@@ -106,6 +108,24 @@ public class InventoryEquipmentManagement extends User{
         "Training Staff"
     };
 
+    // ===================== MODERN UI CONSTANTS =====================
+    private static final Color BG_PAGE = new Color(245, 247, 250);
+    private static final Color CARD_BG = Color.WHITE;
+    private static final Color BORDER_CLR = new Color(226, 232, 240);
+    private static final Color TEXT_MAIN = new Color(30, 41, 59);
+    private static final Color TEXT_MUTED = new Color(100, 116, 139);
+    private static final Color PRIMARY = new Color(37, 99, 235);
+    private static final Color SUCCESS = new Color(22, 163, 74);
+    private static final Color DANGER = new Color(220, 38, 38);
+    private static final Color SOFT_BLUE = new Color(219, 234, 254);
+    private static final Color SOFT_RED = new Color(254, 226, 226);
+    private static final Color SOFT_GREEN = new Color(220, 252, 231);
+    private static final Color FIELD_BG = new Color(248, 250, 252);
+    private static final Font FONT_BODY = new Font("Segoe UI", Font.PLAIN, 13);
+    private static final Font FONT_LABEL = new Font("Segoe UI", Font.PLAIN, 12);
+    private static final Font FONT_BOLD = new Font("Segoe UI", Font.BOLD, 13);
+    private static final Font FONT_TITLE = new Font("Segoe UI", Font.BOLD, 22);
+    
     private static class Equipment {
 
         String id;
@@ -134,6 +154,225 @@ public class InventoryEquipmentManagement extends User{
         }
     }
 
+    // ===================== UI HELPERS =====================
+    private JPanel card() {
+        return card(new BorderLayout());
+    }
+
+    private JPanel card(LayoutManager lm) {
+        JPanel c = new JPanel(lm);
+        c.setBackground(CARD_BG);
+        c.setBorder(BorderFactory.createCompoundBorder(
+                new RoundedBorder(BORDER_CLR, 12, 1),
+                BorderFactory.createEmptyBorder(20, 22, 20, 22)));
+        return c;
+    }
+
+    private JLabel titleLabel(String text) {
+        JLabel l = new JLabel(text);
+        l.setFont(FONT_TITLE);
+        l.setForeground(TEXT_MAIN);
+        return l;
+    }
+
+    private JLabel subtitleLabel(String text) {
+        JLabel l = new JLabel(text);
+        l.setFont(FONT_BODY);
+        l.setForeground(TEXT_MUTED);
+        return l;
+    }
+
+    private JLabel formLabel(String text) {
+        JLabel l = new JLabel(text);
+        l.setFont(FONT_LABEL);
+        l.setForeground(TEXT_MUTED);
+        return l;
+    }
+
+    private void styleField(JTextField f) {
+        f.setFont(FONT_BODY);
+        f.setForeground(TEXT_MAIN);
+        f.setBackground(FIELD_BG);
+        f.setBorder(BorderFactory.createCompoundBorder(
+                new RoundedBorder(BORDER_CLR, 8, 1),
+                BorderFactory.createEmptyBorder(8, 12, 8, 12)));
+    }
+
+    private void styleTextArea(JTextArea a) {
+        a.setFont(FONT_BODY);
+        a.setForeground(TEXT_MAIN);
+        a.setBackground(FIELD_BG);
+        a.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
+    }
+
+    private void styleSpinner(JSpinner s) {
+        s.setFont(FONT_BODY);
+        s.setBorder(BorderFactory.createCompoundBorder(
+                new RoundedBorder(BORDER_CLR, 8, 1),
+                BorderFactory.createEmptyBorder(3, 8, 3, 8)));
+        JSpinner.DefaultEditor editor = (JSpinner.DefaultEditor) s.getEditor();
+        editor.getTextField().setFont(FONT_BODY);
+        editor.getTextField().setForeground(TEXT_MAIN);
+        editor.getTextField().setBackground(FIELD_BG);
+    }
+
+    private void styleCombo(JComboBox<?> c) {
+        c.setFont(FONT_BODY);
+        c.setBackground(Color.WHITE);
+        c.setForeground(TEXT_MAIN);
+    }
+
+    private JButton primaryBtn(String text) {
+        JButton b = new JButton(text);
+        b.setFont(FONT_BOLD);
+        b.setForeground(Color.WHITE);
+        b.setBackground(PRIMARY);
+        b.setOpaque(true);
+        b.setBorderPainted(false);
+        b.setFocusPainted(false);
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        b.setBorder(BorderFactory.createEmptyBorder(9, 18, 9, 18));
+        return b;
+    }
+
+    private JButton successBtn(String text) {
+        JButton b = primaryBtn(text);
+        b.setBackground(SUCCESS);
+        return b;
+    }
+
+    private JButton dangerBtn(String text) {
+        JButton b = primaryBtn(text);
+        b.setBackground(DANGER);
+        return b;
+    }
+
+    private JButton ghostBtn(String text) {
+        JButton b = new JButton(text);
+        b.setFont(FONT_BOLD);
+        b.setForeground(TEXT_MAIN);
+        b.setBackground(Color.WHITE);
+        b.setOpaque(true);
+        b.setFocusPainted(false);
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        b.setBorder(BorderFactory.createCompoundBorder(
+                new RoundedBorder(BORDER_CLR, 8, 1),
+                BorderFactory.createEmptyBorder(8, 16, 8, 16)));
+        return b;
+    }
+
+    private void styleTable(JTable t) {
+        t.setFont(FONT_BODY);
+        t.setRowHeight(32);
+        t.setShowGrid(false);
+        t.setIntercellSpacing(new Dimension(0, 0));
+        t.setSelectionBackground(SOFT_BLUE);
+        t.setSelectionForeground(TEXT_MAIN);
+        t.setGridColor(BORDER_CLR);
+
+        JTableHeader h = t.getTableHeader();
+        h.setFont(FONT_BOLD);
+        h.setBackground(FIELD_BG);
+        h.setForeground(TEXT_MAIN);
+        h.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER_CLR));
+        h.setPreferredSize(new Dimension(0, 36));
+    }
+
+    private JScrollPane scroll(JComponent view) {
+        JScrollPane s = new JScrollPane(view);
+        s.setBorder(new RoundedBorder(BORDER_CLR, 10, 1));
+        s.getViewport().setBackground(Color.WHITE);
+        s.getVerticalScrollBar().setUnitIncrement(16);
+        s.setBackground(Color.WHITE);
+        return s;
+    }
+
+    private JPanel sectionHeader(String headerTitle, String headerSubtitle) {
+        JPanel p = new JPanel();
+        p.setOpaque(false);
+        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
+        JLabel t = titleLabel(headerTitle);
+        JLabel s = subtitleLabel(headerSubtitle);
+        t.setAlignmentX(Component.LEFT_ALIGNMENT);
+        s.setAlignmentX(Component.LEFT_ALIGNMENT);
+        p.add(t);
+        p.add(Box.createVerticalStrut(4));
+        p.add(s);
+        return p;
+    }
+
+    // ===================== ROUNDED BORDER =====================
+    private static class RoundedBorder extends AbstractBorder {
+
+        private final Color color;
+        private final int radius;
+        private final int thickness;
+
+        RoundedBorder(Color c, int r, int t) {
+            color = c;
+            radius = r;
+            thickness = t;
+        }
+
+        @Override
+        public Insets getBorderInsets(Component c) {
+            return new Insets(thickness, thickness, thickness, thickness);
+        }
+
+        @Override
+        public Insets getBorderInsets(Component c, Insets i) {
+            i.set(thickness, thickness, thickness, thickness);
+            return i;
+        }
+
+        @Override
+        public void paintBorder(Component c, Graphics g, int x, int y, int w, int h) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                    RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(color);
+            g2.setStroke(new BasicStroke(thickness));
+            g2.drawRoundRect(x + thickness / 2, y + thickness / 2,
+                    w - thickness, h - thickness, radius, radius);
+            g2.dispose();
+        }
+    }
+
+    // ===================== TABLE RENDERER =====================
+    private class EquipmentRowRenderer extends DefaultTableCellRenderer {
+
+        @Override
+        public Component getTableCellRendererComponent(JTable table, Object value,
+                boolean isSelected, boolean hasFocus, int row, int column) {
+            super.getTableCellRendererComponent(table, value, isSelected, hasFocus,
+                    row, column);
+
+            setFont(FONT_BODY);
+            setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER_CLR),
+                    BorderFactory.createEmptyBorder(0, 12, 0, 12)));
+
+            int modelRow = table.convertRowIndexToModel(row);
+            Object statusObj = table.getModel().getValueAt(modelRow, 5);
+            String status = statusObj == null ? "" : statusObj.toString().trim();
+
+            if (isSelected) {
+                setBackground(table.getSelectionBackground());
+                setForeground(table.getSelectionForeground());
+            } else if (status.equalsIgnoreCase("Available")) {
+                setBackground(SOFT_GREEN);
+                setForeground(new Color(22, 101, 52));
+            } else if (status.equalsIgnoreCase("Unavailable")) {
+                setBackground(SOFT_RED);
+                setForeground(new Color(153, 27, 27));
+            } else {
+                setBackground(table.getBackground());
+                setForeground(table.getForeground());
+            }
+            return this;
+        }
+    }
+    
     public JPanel createFacilityOfficerPanel(MainFrame mainFrame) {
 
         this.mainFrame = mainFrame;
@@ -159,138 +398,58 @@ public class InventoryEquipmentManagement extends User{
     }
 
     private JPanel mainPanel;
-    
+
     private void initializeGUI() {
 
-        mainPanel = new JPanel();
-        mainPanel.setLayout(new BorderLayout(5, 5));
-
-        JButton btnBack = new JButton("Back");
-
-        btnBack.addActionListener(e -> {
-            mainFrame.showPanel("Facility Officer");
-        });
-        
-        JButton btnRefresh = new JButton("Refresh");
-        btnRefresh.addActionListener(e -> {
-            refreshEquipmentRecords();
-
-            JOptionPane.showMessageDialog(
-                    mainFrame,
-                    "Equipment Inventory refreshed successfully!",
-                    "Refresh Successful",
-                    JOptionPane.INFORMATION_MESSAGE
-            );
-        });
-
-        JLabel title = new JLabel(
-                "Equipment Inventory Management",
-                SwingConstants.CENTER
-        );
-
-        title.setFont(new Font("Arial", Font.BOLD, 24));
-        title.setBorder(BorderFactory.createEmptyBorder(
-                5, 10, 15, 10
-        ));
-
-        JPanel topPanel = new JPanel(new BorderLayout());
-
-        topPanel.add(btnBack, BorderLayout.WEST);
-        topPanel.add(title, BorderLayout.CENTER);
-        topPanel.add(btnRefresh, BorderLayout.EAST);
-
-        mainPanel.add(topPanel, BorderLayout.NORTH);
-
-        formPanel = new JPanel(new GridBagLayout());
-
-        formPanel.setBorder(BorderFactory.createTitledBorder(
-                "Equipment Information"
-        ));
-
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(5, 8, 5, 8);
-        gbc.fill = GridBagConstraints.HORIZONTAL;
+        mainPanel = new JPanel(new BorderLayout(0, 16));
+        mainPanel.setBackground(BG_PAGE);
+        mainPanel.setBorder(BorderFactory.createEmptyBorder(24, 28, 24, 28));
 
         txtId = new JTextField(15);
         txtId.setEditable(false);
+        styleField(txtId);
 
-        String[] categories = {
-            "Clothes",
-            "Protection",
-            "Training"
-        };
-
+        String[] categories = {"Clothes", "Protection", "Training"};
         cmbCategory = new JComboBox<>(categories);
+        styleCombo(cmbCategory);
+
         cmbName = new JComboBox<>();
+        styleCombo(cmbName);
         cmbCategory.addActionListener(e -> updateEquipmentNames());
         updateEquipmentNames();
 
         txtDescription = new JTextArea(3, 15);
         txtDescription.setLineWrap(true);
         txtDescription.setWrapStyleWord(true);
+        styleTextArea(txtDescription);
 
-        String[] statuses = {
-            "Available",
-            "Unavailable"
-        };
-
+        String[] statuses = {"Available", "Unavailable"};
         cmbStatus = new JComboBox<>(statuses);
-        spnNumberOfItems = new JSpinner(
-                new SpinnerNumberModel(1, 1, 1000, 1)
-        );
-        lblNumberOfItems = new JLabel("Number of Items:");
+        styleCombo(cmbStatus);
+
+        spnNumberOfItems = new JSpinner(new SpinnerNumberModel(1, 1, 1000, 1));
+        styleSpinner(spnNumberOfItems);
+
+        lblNumberOfItems = formLabel("Number of Items");
+
         cmbLocation = createLocationComboBox();
+        styleCombo(cmbLocation);
 
         txtUpdatedDate = new JTextField(15);
         txtUpdatedDate.setEditable(false);
+        styleField(txtUpdatedDate);
 
         txtAddedBy = new JTextField();
         txtAddedBy.setText(userName);
         txtAddedBy.setEditable(false);
-
-        addFormField(formPanel, gbc, 0, "Equipment ID:", txtId);
-        addFormComboField(formPanel, gbc, 1, "Equipment Name:", cmbName);
-        addFormComboField(formPanel, gbc, 2, "Category:", cmbCategory);
-
-        gbc.gridx = 0;
-        gbc.gridy = 3;
-        gbc.weightx = 0;
-
-        formPanel.add(new JLabel("Description:"), gbc);
-
-        gbc.gridx = 1;
-        gbc.weightx = 1;
-
-        formPanel.add(new JScrollPane(txtDescription), gbc);
-
-        addFormComboField(formPanel, gbc, 4, "Status:", cmbStatus);
-
-        gbc.gridx = 0;
-        gbc.gridy = 5;
-        gbc.weightx = 0;
-        formPanel.add(lblNumberOfItems, gbc);
-        gbc.gridx = 1;
-        gbc.weightx = 1;
-        formPanel.add(spnNumberOfItems, gbc);
-
-        addFormComboField(formPanel, gbc, 6, "Location:", cmbLocation);
-        addFormField(formPanel, gbc, 7, "Updated Date:", txtUpdatedDate);
-        addFormField(formPanel, gbc, 8, "Added By:", txtAddedBy);
-
+        styleField(txtAddedBy);
+        
         String[] columns = {
-            "Equipment ID",
-            "Equipment Name",
-            "Category",
-            "Description",
-            "Quantity",
-            "Status",
-            "Location",
-            "Updated Date",
-            "Added By"
+            "Equipment ID", "Equipment Name", "Category", "Description",
+            "Quantity", "Status", "Location", "Updated Date", "Added By"
         };
 
         tableModel = new DefaultTableModel(columns, 0) {
-
             @Override
             public boolean isCellEditable(int row, int column) {
                 return false;
@@ -298,175 +457,26 @@ public class InventoryEquipmentManagement extends User{
         };
 
         equipmentTable = new JTable(tableModel);
+        styleTable(equipmentTable);
+        equipmentTable.setDefaultRenderer(Object.class, new EquipmentRowRenderer());
+        equipmentTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        equipmentTable.setAutoResizeMode(JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS);
 
-    equipmentTable.setDefaultRenderer(
-            Object.class,
-            new DefaultTableCellRenderer() {
-
-        @Override
-        public Component getTableCellRendererComponent(
-                JTable table,
-                Object value,
-                boolean isSelected,
-                boolean hasFocus,
-                int row,
-                int column) {
-
-            Component component =
-                    super.getTableCellRendererComponent(
-                            table,
-                            value,
-                            isSelected,
-                            hasFocus,
-                            row,
-                            column
-                    );
-
-            String status = String.valueOf(
-                    table.getValueAt(row, 5)
-            ).trim();
-
-            if (isSelected) {
-
-                component.setBackground(
-                        table.getSelectionBackground()
-                );
-
-                component.setForeground(
-                        table.getSelectionForeground()
-                );
-
-            } else if (status.equalsIgnoreCase("Available")) {
-
-                component.setBackground(
-                        new Color(220, 252, 231)
-                );
-
-                component.setForeground(
-                        new Color(22, 101, 52)
-                );
-
-            } else if (status.equalsIgnoreCase("Unavailable")) {
-
-                component.setBackground(
-                        new Color(254, 226, 226)
-                );
-
-                component.setForeground(
-                        new Color(153, 27, 27)
-                );
-
-            } else {
-
-                component.setBackground(table.getBackground());
-                component.setForeground(table.getForeground());
-            }
-
-            return component;
-        }
-    });
-        
-        equipmentTable.setSelectionMode(
-                ListSelectionModel.SINGLE_SELECTION
-        );
-
-        equipmentTable.setAutoResizeMode(
-                JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS
-        );
-        equipmentTable.setRowHeight(24);
-
-        int[] widths = {
-            100, 150, 110, 200, 70, 100, 130, 110, 120
-        };
-
+        int[] widths = {100, 150, 110, 200, 70, 100, 130, 110, 120};
         for (int i = 0; i < widths.length; i++) {
-
-            equipmentTable.getColumnModel()
-                    .getColumn(i)
-                    .setPreferredWidth(widths[i]);
+            equipmentTable.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         }
-
-        JScrollPane tableScrollPane = new JScrollPane(equipmentTable);
-
-        tableScrollPane.setBorder(BorderFactory.createTitledBorder(
-                "Equipment Records"
-        ));
-
-        JPanel buttonPanel = new JPanel(
-                new FlowLayout(FlowLayout.LEFT)
-        );
-
-        txtSearch = new JTextField(20);
-
-        JButton btnSearch = new JButton("Search");
-        JButton btnFilter = new JButton("Filter");
-        JButton btnAdd = new JButton("Add");
-
-        buttonPanel.add(new JLabel("Search by ID or Name:"));
-        buttonPanel.add(txtSearch);
-        buttonPanel.add(btnSearch);
-        buttonPanel.add(btnFilter);
-        buttonPanel.add(btnAdd);
-
-        JPanel rightPanel = new JPanel(new BorderLayout(5, 5));
-
-        rightPanel.add(buttonPanel, BorderLayout.NORTH);
-        rightPanel.add(tableScrollPane, BorderLayout.CENTER);
-
-        lblMessage = new JLabel("Ready");
-
-        lblMessage.setBorder(BorderFactory.createEmptyBorder(
-                5, 10, 10, 10
-        ));
-
-        JPanel contentPanel = new JPanel(
-                new BorderLayout(10, 10)
-        );
-
-        contentPanel.setBorder(BorderFactory.createEmptyBorder(
-                0, 10, 0, 10
-        ));
-
-        contentPanel.add(rightPanel, BorderLayout.CENTER);
-
-        mainPanel.add(contentPanel, BorderLayout.CENTER);
-        mainPanel.add(lblMessage, BorderLayout.SOUTH);
-
-        btnAdd.addActionListener(e -> showAddDialog(false));
-        btnSearch.addActionListener(e -> searchEquipment());
-        btnFilter.addActionListener(e -> showFilterDialog());
-
-        txtSearch.getDocument().addDocumentListener(
-                new javax.swing.event.DocumentListener() {
-
-            @Override
-            public void insertUpdate(
-                    javax.swing.event.DocumentEvent e) {
-                searchEquipment();
-            }
-
-            @Override
-            public void removeUpdate(
-                    javax.swing.event.DocumentEvent e) {
-                searchEquipment();
-            }
-
-            @Override
-            public void changedUpdate(
-                    javax.swing.event.DocumentEvent e) {
-                searchEquipment();
-            }
-        });
 
         equipmentTable.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override
             public void mouseClicked(java.awt.event.MouseEvent e) {
-                int viewRow = equipmentTable.rowAtPoint(e.getPoint());
-
-                if (viewRow >= 0) {
+                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
+                    int viewRow = equipmentTable.rowAtPoint(e.getPoint());
+                    if (viewRow < 0) {
+                        return;
+                    }
                     int modelRow = equipmentTable.convertRowIndexToModel(viewRow);
                     Object idValue = tableModel.getValueAt(modelRow, 0);
-
                     if (idValue != null) {
                         Equipment item = findEquipmentById(idValue.toString());
                         if (item != null) {
@@ -475,6 +485,94 @@ public class InventoryEquipmentManagement extends User{
                         }
                     }
                 }
+            }
+        });
+
+        txtSearch = new JTextField(22);
+        styleField(txtSearch);
+
+        JButton btnSearch = primaryBtn("Search");
+        JButton btnFilter = ghostBtn("Filter");
+        JButton btnReset = ghostBtn("Reset");
+        JButton btnBack = ghostBtn("← Back");
+        JButton btnRefresh = successBtn("Refresh");
+        JButton btnAdd = primaryBtn("+ Add Equipment");
+
+        JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        filters.setOpaque(false);
+        filters.add(formLabel("Search by ID or Name"));
+        filters.add(txtSearch);
+        filters.add(btnSearch);
+        filters.add(btnFilter);
+        filters.add(btnReset);
+
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        actions.setOpaque(false);
+        actions.add(btnBack);
+        actions.add(btnRefresh);
+        actions.add(btnAdd);
+
+        JPanel bar = new JPanel(new BorderLayout(10, 0));
+        bar.setOpaque(false);
+        bar.add(filters, BorderLayout.CENTER);
+        bar.add(actions, BorderLayout.EAST);
+
+        JPanel topBar = new JPanel(new BorderLayout(0, 12));
+        topBar.setOpaque(false);
+        topBar.add(sectionHeader("Equipment Inventory",
+                "Manage equipment records, locations and availability"),
+                BorderLayout.NORTH);
+        topBar.add(bar, BorderLayout.SOUTH);
+
+        lblMessage = subtitleLabel("Ready");
+        JPanel bottom = new JPanel(new BorderLayout());
+        bottom.setOpaque(false);
+        bottom.setBorder(BorderFactory.createEmptyBorder(4, 4, 0, 4));
+        bottom.add(lblMessage, BorderLayout.WEST);
+
+        mainPanel.add(topBar, BorderLayout.NORTH);
+        mainPanel.add(scroll(equipmentTable), BorderLayout.CENTER);
+        mainPanel.add(bottom, BorderLayout.SOUTH);
+
+        btnBack.addActionListener(e -> mainFrame.showPanel("Facility Officer"));
+
+        btnRefresh.addActionListener(e -> {
+            refreshEquipmentRecords();
+            JOptionPane.showMessageDialog(
+                    mainFrame,
+                    "Equipment Inventory refreshed successfully!",
+                    "Refresh Successful",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+        });
+
+        btnAdd.addActionListener(e -> showAddDialog(false));
+        btnSearch.addActionListener(e -> searchEquipment());
+        btnFilter.addActionListener(e -> showFilterDialog());
+        btnReset.addActionListener(e -> {
+            txtSearch.setText("");
+            selectedCategoryFilter = "All";
+            selectedStatusFilter = "All";
+            selectedLocationFilter = "All";
+            applyFilters();
+            txtSearch.requestFocus();
+        });
+
+        txtSearch.getDocument().addDocumentListener(
+                new javax.swing.event.DocumentListener() {
+            @Override
+            public void insertUpdate(javax.swing.event.DocumentEvent e) {
+                searchEquipment();
+            }
+
+            @Override
+            public void removeUpdate(javax.swing.event.DocumentEvent e) {
+                searchEquipment();
+            }
+
+            @Override
+            public void changedUpdate(javax.swing.event.DocumentEvent e) {
+                searchEquipment();
             }
         });
     }
@@ -509,6 +607,7 @@ public class InventoryEquipmentManagement extends User{
             cmbLocation.setSelectedIndex(0);
             txtUpdatedDate.setText(LocalDate.now().toString());
             txtAddedBy.setText(userName);
+            spnNumberOfItems.setValue(1);
         }
 
         addDialog = new JDialog(
@@ -517,29 +616,36 @@ public class InventoryEquipmentManagement extends User{
                 true
         );
         addDialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-        addDialog.setLayout(new BorderLayout(10, 10));
 
-        JPanel dialogButtonPanel = new JPanel(
-                new FlowLayout(FlowLayout.RIGHT)
-        );
+        JPanel formPanel = buildFormPanel(!isUpdate);
 
-        JButton btnSave = new JButton(isUpdate ? "Update" : "Save");
-        JButton btnDelete = new JButton("Delete");
+        JPanel cardBox = card(new BorderLayout(0, 20));
+        cardBox.add(sectionHeader(
+                isUpdate ? "Update Equipment" : "Add Equipment",
+                isUpdate ? "Modify the selected equipment record"
+                         : "Register new equipment into the inventory"),
+                BorderLayout.NORTH);
+        cardBox.add(formPanel, BorderLayout.CENTER);
 
+        JButton btnSave = primaryBtn(isUpdate ? "Update" : "Save");
+        JButton btnDelete = dangerBtn("Delete");
+        JButton btnCancel = ghostBtn("Cancel");
+
+        JPanel dialogButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        dialogButtons.setOpaque(false);
         if (isUpdate) {
-            dialogButtonPanel.add(btnDelete);
+            dialogButtons.add(btnDelete);
         }
+        dialogButtons.add(btnCancel);
+        dialogButtons.add(btnSave);
 
-        dialogButtonPanel.add(btnSave);
+        JPanel content = new JPanel(new BorderLayout(0, 16));
+        content.setBackground(BG_PAGE);
+        content.setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
+        content.add(cardBox, BorderLayout.CENTER);
+        content.add(dialogButtons, BorderLayout.SOUTH);
 
-        lblNumberOfItems.setVisible(!isUpdate);
-        spnNumberOfItems.setVisible(!isUpdate);
-        if (!isUpdate) {
-            spnNumberOfItems.setValue(1);
-        }
-
-        addDialog.add(formPanel, BorderLayout.CENTER);
-        addDialog.add(dialogButtonPanel, BorderLayout.SOUTH);
+        addDialog.setContentPane(content);
 
         btnSave.addActionListener(e -> {
             if (isUpdate) {
@@ -555,10 +661,68 @@ public class InventoryEquipmentManagement extends User{
             }
         });
 
+        btnCancel.addActionListener(e -> addDialog.dispose());
+
         addDialog.pack();
-        addDialog.setMinimumSize(new Dimension(450, 480));
+        addDialog.setMinimumSize(new Dimension(540, 620));
         addDialog.setLocationRelativeTo(mainFrame);
         addDialog.setVisible(true);
+    }
+    
+    private JPanel buildFormPanel(boolean showItemCount) {
+
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setBackground(CARD_BG);
+
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(6, 6, 6, 6);
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+
+        int row = 0;
+        addFormField(form, gbc, row++, "Equipment ID", txtId);
+        addFormComboField(form, gbc, row++, "Equipment Name", cmbName);
+        addFormComboField(form, gbc, row++, "Category", cmbCategory);
+
+        gbc.gridx = 0;
+        gbc.gridy = row;
+        gbc.weightx = 0;
+        gbc.anchor = GridBagConstraints.NORTHWEST;
+        form.add(formLabel("Description"), gbc);
+
+        JScrollPane descScroll = new JScrollPane(txtDescription);
+        descScroll.setBorder(new RoundedBorder(BORDER_CLR, 8, 1));
+        descScroll.getViewport().setBackground(FIELD_BG);
+        descScroll.setPreferredSize(new Dimension(280, 80));
+
+        gbc.gridx = 1;
+        gbc.weightx = 1;
+        gbc.fill = GridBagConstraints.BOTH;
+        gbc.weighty = 1;
+        form.add(descScroll, gbc);
+        gbc.weighty = 0;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.anchor = GridBagConstraints.CENTER;
+        row++;
+
+        addFormComboField(form, gbc, row++, "Status", cmbStatus);
+
+        if (showItemCount) {
+            gbc.gridx = 0;
+            gbc.gridy = row;
+            gbc.weightx = 0;
+            form.add(lblNumberOfItems, gbc);
+
+            gbc.gridx = 1;
+            gbc.weightx = 1;
+            form.add(spnNumberOfItems, gbc);
+            row++;
+        }
+
+        addFormComboField(form, gbc, row++, "Location", cmbLocation);
+        addFormField(form, gbc, row++, "Updated Date", txtUpdatedDate);
+        addFormField(form, gbc, row++, "Added By", txtAddedBy);
+
+        return form;
     }
 
     private void updateEquipmentNames() {
@@ -616,7 +780,7 @@ public class InventoryEquipmentManagement extends User{
         gbc.gridy = row;
         gbc.weightx = 0;
 
-        panel.add(new JLabel(label), gbc);
+        panel.add(formLabel(label), gbc);
 
         gbc.gridx = 1;
         gbc.weightx = 1;
@@ -635,7 +799,7 @@ public class InventoryEquipmentManagement extends User{
         gbc.gridy = row;
         gbc.weightx = 0;
 
-        panel.add(new JLabel(label), gbc);
+        panel.add(formLabel(label), gbc);
 
         gbc.gridx = 1;
         gbc.weightx = 1;
@@ -877,88 +1041,80 @@ public class InventoryEquipmentManagement extends User{
 
     private void showFilterDialog() {
 
-        JDialog filterDialog = new JDialog(
-                mainFrame,
-                "Filter Equipment",
-                true
-        );
+        JDialog filterDialog = new JDialog(mainFrame, "Filter Equipment", true);
+        filterDialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
 
-        filterDialog.setLayout(new BorderLayout(10, 10));
+        JPanel filterPanel = new JPanel(new GridLayout(3, 2, 12, 12));
+        filterPanel.setBackground(CARD_BG);
 
-        JPanel filterPanel = new JPanel(new GridLayout(3, 2, 10, 10));
-        filterPanel.setBorder(BorderFactory.createEmptyBorder(15, 15, 10, 15));
-
-        String[] categoryOptions = {
-            "All", "Clothes", "Protection", "Training"
-        };
-        JComboBox<String> filterCategory =
-                new JComboBox<>(categoryOptions);
+        String[] categoryOptions = {"All", "Clothes", "Protection", "Training"};
+        JComboBox<String> filterCategory = new JComboBox<>(categoryOptions);
+        styleCombo(filterCategory);
         filterCategory.setSelectedItem(selectedCategoryFilter);
 
-        String[] statusOptions = {
-            "All", "Available", "Unavailable"
-        };
-        JComboBox<String> filterStatus =
-                new JComboBox<>(statusOptions);
+        String[] statusOptions = {"All", "Available", "Unavailable"};
+        JComboBox<String> filterStatus = new JComboBox<>(statusOptions);
+        styleCombo(filterStatus);
         filterStatus.setSelectedItem(selectedStatusFilter);
 
         JComboBox<String> filterLocation = new JComboBox<>();
+        styleCombo(filterLocation);
         filterLocation.addItem("All");
-
         for (int i = 0; i < cmbLocation.getItemCount(); i++) {
             filterLocation.addItem(cmbLocation.getItemAt(i));
         }
         filterLocation.setSelectedItem(selectedLocationFilter);
 
-        filterPanel.add(new JLabel("Category:"));
+        filterPanel.add(formLabel("Category"));
         filterPanel.add(filterCategory);
-
-        filterPanel.add(new JLabel("Status:"));
+        filterPanel.add(formLabel("Status"));
         filterPanel.add(filterStatus);
-
-        filterPanel.add(new JLabel("Location:"));
+        filterPanel.add(formLabel("Location"));
         filterPanel.add(filterLocation);
 
-        JPanel buttonPanel = new JPanel(
-                new FlowLayout(FlowLayout.RIGHT)
-        );
+        JPanel cardBox = card(new BorderLayout(0, 20));
+        cardBox.add(sectionHeader("Filter Equipment",
+                "Narrow down the equipment list"), BorderLayout.NORTH);
+        cardBox.add(filterPanel, BorderLayout.CENTER);
 
-        JButton btnApply = new JButton("Apply");
-        JButton btnReset = new JButton("Reset");
+        JButton btnApply = primaryBtn("Apply");
+        JButton btnReset = ghostBtn("Reset");
+        JButton btnCancel = ghostBtn("Cancel");
 
-        buttonPanel.add(btnApply);
-        buttonPanel.add(btnReset);
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        buttons.setOpaque(false);
+        buttons.add(btnCancel);
+        buttons.add(btnReset);
+        buttons.add(btnApply);
 
-        filterDialog.add(filterPanel, BorderLayout.CENTER);
-        filterDialog.add(buttonPanel, BorderLayout.SOUTH);
+        JPanel content = new JPanel(new BorderLayout(0, 16));
+        content.setBackground(BG_PAGE);
+        content.setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
+        content.add(cardBox, BorderLayout.CENTER);
+        content.add(buttons, BorderLayout.SOUTH);
+
+        filterDialog.setContentPane(content);
 
         btnApply.addActionListener(e -> {
-
-            selectedCategoryFilter =
-                    filterCategory.getSelectedItem().toString();
-
-            selectedStatusFilter =
-                    filterStatus.getSelectedItem().toString();
-
-            selectedLocationFilter =
-                    filterLocation.getSelectedItem().toString();
-
+            selectedCategoryFilter = filterCategory.getSelectedItem().toString();
+            selectedStatusFilter = filterStatus.getSelectedItem().toString();
+            selectedLocationFilter = filterLocation.getSelectedItem().toString();
             applyFilters();
             filterDialog.dispose();
         });
 
         btnReset.addActionListener(e -> {
-
             selectedCategoryFilter = "All";
             selectedStatusFilter = "All";
             selectedLocationFilter = "All";
-
             applyFilters();
             filterDialog.dispose();
         });
 
+        btnCancel.addActionListener(e -> filterDialog.dispose());
+
         filterDialog.pack();
-        filterDialog.setMinimumSize(new Dimension(350, 220));
+        filterDialog.setMinimumSize(new Dimension(420, 300));
         filterDialog.setLocationRelativeTo(mainFrame);
         filterDialog.setVisible(true);
     }
@@ -1075,21 +1231,12 @@ public class InventoryEquipmentManagement extends User{
                         selectedEquipment.id,
                         selectedEquipment.status
                 );
-
             } catch (IOException ex) {
                 ex.printStackTrace();
             }
 
-        applyFilters();
+            applyFilters();
 
-        if (addDialog != null && addDialog.isVisible()) {
-            addDialog.dispose();
-        }
-
-        selectedEquipment = null;
-
-        lblMessage.setText("Equipment updated successfully.");
-        
             if (addDialog != null && addDialog.isVisible()) {
                 addDialog.dispose();
             }
