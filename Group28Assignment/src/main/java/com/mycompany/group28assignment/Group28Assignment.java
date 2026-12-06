@@ -63,7 +63,7 @@ public class Group28Assignment{
                 boolean found = false;
 
                 if (username != null && !username.isEmpty() && password != null && !password.isEmpty()) {
-                    List<String> lines = Files.readAllLines(Path.of("users.txt"));
+                    List<String> lines = Files.readAllLines(Path.of("data/users.txt"));
                     for (String line : lines) {
                         if (line.isBlank()) {
                             continue;
