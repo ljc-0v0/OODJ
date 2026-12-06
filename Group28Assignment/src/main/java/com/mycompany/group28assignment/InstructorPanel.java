@@ -26,10 +26,17 @@ public class InstructorPanel extends JPanel {
     private static final DateTimeFormatter DISPLAY_DATE =
             DateTimeFormatter.ofPattern("dd-MM-uuuu");
 
-    private static final Color BLUE = new Color(42, 93, 151);
-    private static final Color HOVER = new Color(65, 125, 190);
-    private static final Color GREEN = new Color(220, 245, 224);
-    private static final Color RED = new Color(255, 225, 225);
+    private static final Color BLUE = new Color(37, 99, 235);
+    private static final Color HOVER = new Color(29, 78, 216);
+    private static final Color GREEN = new Color(220, 252, 231);
+    private static final Color RED = new Color(254, 226, 226);
+
+    private static final Color BG_PAGE = new Color(245, 247, 250);
+    private static final Color BORDER = new Color(226, 232, 240);
+    private static final Color TEXT = new Color(30, 41, 59);
+    private static final Color MUTED = new Color(100, 116, 139);
+    private static final Font BODY = new Font("Segoe UI", Font.PLAIN, 13);
+    private static final Font BOLD = new Font("Segoe UI", Font.BOLD, 13);
 
     private final String[] scheduleColumns = {
         "Class ID", "Class Name", "Discipline",
@@ -104,7 +111,8 @@ public class InstructorPanel extends JPanel {
         this.creatorUID = resolveInstructorUID(this.creatorName);
 
         setLayout(new BorderLayout());
-        setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
+        setBackground(BG_PAGE);
+        setBorder(BorderFactory.createEmptyBorder(24, 28, 24, 28));
 
         add(createWorkspace(), BorderLayout.CENTER);
 
@@ -137,9 +145,11 @@ public class InstructorPanel extends JPanel {
     }
 
     private JPanel createWorkspace() {
-        JPanel workspace = new JPanel(new BorderLayout(10, 10));
+        JPanel workspace = new JPanel(new BorderLayout(0, 16));
+        workspace.setOpaque(false);
 
-        JPanel topPanel = new JPanel(new BorderLayout());
+        JPanel topPanel = new JPanel(new BorderLayout(12, 0));
+        topPanel.setOpaque(false);
 
         backButton.setText("Back");
 
@@ -147,21 +157,30 @@ public class InstructorPanel extends JPanel {
                 mainFrame.showPanel("Instructor")
         );
 
-        sectionTitle.setFont(new Font("Arial", Font.BOLD, 24));
-        sectionTitle.setHorizontalAlignment(SwingConstants.CENTER);
+        sectionTitle.setFont(new Font("Segoe UI", Font.BOLD, 22));
+        sectionTitle.setForeground(TEXT);
+        sectionTitle.setHorizontalAlignment(SwingConstants.LEFT);
 
-        topPanel.add(backButton, BorderLayout.WEST);
+        topPanel.add(backButton, BorderLayout.EAST);
         topPanel.add(sectionTitle, BorderLayout.CENTER);
         topPanel.setBorder(BorderFactory.createEmptyBorder(5, 5, 15, 5));
 
         workspace.add(topPanel, BorderLayout.NORTH);
 
         // Table settings.
-        table.setRowHeight(24);
-        table.setFont(new Font("Arial", Font.PLAIN, 13));
+        table.setRowHeight(32);
+        table.setShowGrid(false);
+        table.setIntercellSpacing(new Dimension(0, 0));
+        table.setSelectionBackground(new Color(219, 234, 254));
+        table.setSelectionForeground(TEXT);
+        table.setFont(BODY);
         table.getTableHeader().setFont(
-                new Font("Arial", Font.BOLD, 13));
+                BOLD);
 
+        table.getTableHeader().setBackground(new Color(248, 250, 252));
+        table.getTableHeader().setForeground(TEXT);
+        table.getTableHeader().setPreferredSize(new Dimension(0, 36));
+        table.getTableHeader().setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER));
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setRowSorter(sorter);
         table.setFillsViewportHeight(true);
@@ -179,7 +198,7 @@ public class InstructorPanel extends JPanel {
                                 focused, row, column);
 
                 if (!selected) {
-                    component.setForeground(Color.BLACK);
+                    component.setForeground(TEXT);
                     component.setBackground(Color.WHITE);
 
                     if (section == 0) {
@@ -195,20 +214,31 @@ public class InstructorPanel extends JPanel {
                     }
                 }
 
+                setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER),
+                        BorderFactory.createEmptyBorder(0, 12, 0, 12)));
                 return component;
             }
         });
 
         JScrollPane tableScrollPane = new JScrollPane(table);
         tableScrollPane.setBorder(
-                BorderFactory.createTitledBorder("Records"));
+                BorderFactory.createLineBorder(BORDER));
+        tableScrollPane.getViewport().setBackground(Color.WHITE);
 
         JPanel buttonPanel = new JPanel(
                 new FlowLayout(FlowLayout.LEFT));
 
+        buttonPanel.setOpaque(false);
         searchField.setColumns(20);
+        styleForm(searchField);
+        for (JButton b : new JButton[]{addButton, editButton, deleteButton, refreshButton, backButton}) {
+            styleButton(b);
+        }
 
-        buttonPanel.add(new JLabel("Search by ID or Name:"));
+        JLabel searchLabel = new JLabel("Search by ID or Name:");
+        styleForm(searchLabel);
+        buttonPanel.add(searchLabel);
         buttonPanel.add(searchField);
         buttonPanel.add(addButton);
         buttonPanel.add(editButton);
@@ -217,7 +247,9 @@ public class InstructorPanel extends JPanel {
 
         JPanel contentPanel = new JPanel(new BorderLayout(10, 10));
         contentPanel.setBorder(
-                BorderFactory.createEmptyBorder(0, 10, 0, 10));
+                BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(BORDER),
+                        BorderFactory.createEmptyBorder(16, 16, 16, 16)));
+        contentPanel.setBackground(Color.WHITE);
 
         contentPanel.add(buttonPanel, BorderLayout.NORTH);
         contentPanel.add(tableScrollPane, BorderLayout.CENTER);
@@ -225,6 +257,9 @@ public class InstructorPanel extends JPanel {
         workspace.add(contentPanel, BorderLayout.CENTER);
 
         JPanel bottomPanel = new JPanel(new BorderLayout());
+        bottomPanel.setOpaque(false);
+        countLabel.setFont(BODY);
+        countLabel.setForeground(MUTED);
         countLabel.setBorder(
                 BorderFactory.createEmptyBorder(5, 10, 10, 10));
         bottomPanel.add(countLabel, BorderLayout.EAST);
@@ -272,28 +307,45 @@ public class InstructorPanel extends JPanel {
     }
 
     private void styleButton(JButton button) {
+        Color base = button == deleteButton ? new Color(220, 38, 38)
+                : button == refreshButton ? new Color(22, 163, 74)
+                : button == backButton ? Color.WHITE : BLUE;
+        button.setFont(BOLD);
         button.setOpaque(true);
         button.setContentAreaFilled(true);
-        button.setBackground(BLUE);
-        button.setForeground(Color.WHITE);
+        button.setBackground(base);
+        button.setForeground(button == backButton ? TEXT : Color.WHITE);
         button.setFocusPainted(false);
-        button.setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
-        button.setCursor(Cursor.getPredefinedCursor(
-                Cursor.HAND_CURSOR));
-
+        button.setBorderPainted(button == backButton);
+        button.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(button == backButton ? BORDER : base),
+                BorderFactory.createEmptyBorder(9, 16, 9, 16)));
+        button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         button.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseEntered(MouseEvent e) {
-                if (button.isEnabled()) {
-                    button.setBackground(HOVER);
-                }
+            @Override public void mouseEntered(MouseEvent e) {
+                if (button.isEnabled()) button.setBackground(button == backButton ? BG_PAGE : base.darker());
             }
-
-            @Override
-            public void mouseExited(MouseEvent e) {
-                button.setBackground(BLUE);
-            }
+            @Override public void mouseExited(MouseEvent e) { button.setBackground(base); }
         });
+    }
+
+    private void styleForm(Component c) {
+        c.setFont(BODY);
+        c.setForeground(TEXT);
+        if (c instanceof JTextField) {
+            JTextField f = (JTextField) c;
+            f.setBackground(new Color(248, 250, 252));
+            f.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(BORDER),
+                    BorderFactory.createEmptyBorder(8, 12, 8, 12)));
+        } else if (c instanceof JLabel) {
+            c.setForeground(MUTED);
+        } else if (c instanceof JPanel) {
+            c.setBackground(Color.WHITE);
+        }
+        if (c instanceof JPanel || c instanceof JSpinner) {
+            for (Component child : ((Container) c).getComponents()) styleForm(child);
+        }
     }
 
     private Path currentFile() {
@@ -704,6 +756,7 @@ public class InstructorPanel extends JPanel {
             form.add(inputs[i]);
         }
 
+        styleForm(form);
         Object[] options = existing == null
                 ? new Object[]{"Save", "Cancel"}
                 : new Object[]{"Save", "Delete", "Cancel"};
@@ -895,6 +948,7 @@ public class InstructorPanel extends JPanel {
                     JOptionPane.INFORMATION_MESSAGE);
         }
 
+        styleForm(completeForm);
         Object[] options = existing == null
                 ? new Object[]{"Save", "Cancel"}
                 : new Object[]{"Save", "Delete", "Cancel"};
