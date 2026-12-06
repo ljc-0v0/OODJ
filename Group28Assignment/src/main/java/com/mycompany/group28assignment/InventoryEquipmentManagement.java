@@ -23,7 +23,7 @@ public class InventoryEquipmentManagement extends User{
     this.currentUserID = userID;
 
     try {
-        List<String> lines = Files.readAllLines(Path.of("users.txt"));
+        List<String> lines = Files.readAllLines(Path.of("data/users.txt"));
 
         for (String line : lines) {
             String[] parts = line.split("\\|", -1);
@@ -1347,7 +1347,7 @@ public class InventoryEquipmentManagement extends User{
 
         try {
             List<String> lines = Files.readAllLines(
-                    Path.of("users.txt"),
+                    Path.of("data/users.txt"),
                     StandardCharsets.UTF_8
             );
 
