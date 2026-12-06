@@ -346,30 +346,77 @@ public class MainFrame extends JFrame {
     }
 
     private JPanel facility_OfficerPanel(InventoryEquipmentManagement f) {
-        JPanel panel = new JPanel(new GridLayout(0, 1, 8, 8));
-
-        JLabel title = new JLabel(
-                "Facility Officer Dashboard",
-                SwingConstants.CENTER
-        );
-        title.setFont(new Font("Arial", Font.BOLD, 24));
-
-        JButton loadFacility_OfficerBtn = new JButton("View Equipment Inventory");
-        JButton problemBtn = new JButton("Facility Problem Management");
-        JButton stockReportBtn = new JButton("Equipment Stock Report");
-
-        loadFacility_OfficerBtn.addActionListener(e -> showPanel("View Equipment Inventory"));
-        problemBtn.addActionListener(e -> showPanel("Facility Problem Management"));
-        stockReportBtn.addActionListener(e -> showPanel("Equipment Stock Report"));
-
-        panel.add(title);
-        panel.add(loadFacility_OfficerBtn);
-        panel.add(problemBtn);
-        panel.add(stockReportBtn);
-        panel.add(logoutBtn());
-
-        return panel;
-    }
+    
+            JPanel outer = new JPanel(new BorderLayout(0, 20));
+            outer.setBackground(BG_PAGE);
+            outer.setBorder(BorderFactory.createEmptyBorder(30, 40, 30, 40));
+    
+            // ---- Header ----
+            JLabel title = new JLabel("Facility Officer Dashboard");
+            title.setFont(new Font("Segoe UI", Font.BOLD, 26));
+            title.setForeground(TEXT_MAIN);
+    
+            JLabel subtitle = new JLabel("Welcome, " + f.getUserName());
+            subtitle.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+            subtitle.setForeground(TEXT_MUTED);
+    
+            JPanel titleBlock = new JPanel();
+            titleBlock.setOpaque(false);
+            titleBlock.setLayout(new BoxLayout(titleBlock, BoxLayout.Y_AXIS));
+    
+            title.setAlignmentX(Component.LEFT_ALIGNMENT);
+            subtitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+    
+            titleBlock.add(title);
+            titleBlock.add(Box.createVerticalStrut(4));
+            titleBlock.add(subtitle);
+    
+            JPanel header = new JPanel(new BorderLayout());
+            header.setOpaque(false);
+            header.setBorder(BorderFactory.createEmptyBorder(0, 0, 20, 0));
+            header.add(titleBlock, BorderLayout.WEST);
+    
+            // ---- Card Grid ----
+            JPanel grid = new JPanel(new GridLayout(0, 3, 20, 20));
+            grid.setOpaque(false);
+    
+            JButton inventoryBtn = new JButton("View Equipment Inventory");
+            JButton problemBtn = new JButton("Facility Problem Management");
+            JButton stockReportBtn = new JButton("Equipment Stock Report");
+    
+            inventoryBtn.addActionListener(e ->
+                    showPanel("View Equipment Inventory"));
+    
+            problemBtn.addActionListener(e ->
+                    showPanel("Facility Problem Management"));
+    
+            stockReportBtn.addActionListener(e ->
+                    showPanel("Equipment Stock Report"));
+    
+            styleCardButton(inventoryBtn);
+            styleCardButton(problemBtn);
+            styleCardButton(stockReportBtn);
+    
+            grid.add(inventoryBtn);
+            grid.add(problemBtn);
+            grid.add(stockReportBtn);
+    
+            // ---- Logout ----
+            JButton logout = logoutBtn();
+            styleLogoutButton(logout);
+    
+            JPanel bottom = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+            bottom.setOpaque(false);
+            bottom.setBorder(BorderFactory.createEmptyBorder(20, 0, 0, 0));
+            bottom.add(logout);
+    
+            // ---- Add Components ----
+            outer.add(header, BorderLayout.NORTH);
+            outer.add(grid, BorderLayout.CENTER);
+            outer.add(bottom, BorderLayout.SOUTH);
+    
+            return outer;
+        }
 
     private JPanel instructorPanel(Instructor i) {
         JPanel panel = new JPanel(new GridLayout(0, 1, 8, 8));
