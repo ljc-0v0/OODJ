@@ -14,8 +14,7 @@ public class MainFrame extends JFrame {
     private final JPanel container = new JPanel(cards);
     protected final Deque<String> history = new ArrayDeque<>();
     private final Map<String, JPanel> cardMap = new HashMap<>();
-
-    // Palette (matches Manager UI)
+    
     private static final Color BG_PAGE = new Color(245, 247, 250);
     private static final Color CARD_BG = Color.WHITE;
     private static final Color BORDER_CLR = new Color(226, 232, 240);
@@ -252,10 +251,6 @@ public class MainFrame extends JFrame {
         cards.show(container, "InstructorDetail");
     }
 
-    // ============================================================
-    // Non-Manager role panels (unchanged from the previous file)
-    // ============================================================
-
     private JPanel attendance_officerPanel(AttendanceOfficer o) {
         JPanel outer = new JPanel(new BorderLayout());
         outer.setBackground(new Color(245, 247, 250));
@@ -294,10 +289,6 @@ public class MainFrame extends JFrame {
         JButton studentReportBtn = new JButton("Generate Student Report");
         studentReportBtn.addActionListener(e -> showStudentReport());
 
-        // NOTE: the old file called the icon/description overload of
-        // styleCardButton, which no longer exists in the new file.
-        // To keep non-Manager code compiling without touching the
-        // Manager-style helper, we reuse styleCardButton(JButton).
         styleCardButton(viewBtn);
         styleCardButton(classReportBtn);
         styleCardButton(studentReportBtn);
@@ -400,7 +391,6 @@ public class MainFrame extends JFrame {
         return panel;
     }
 
-    // ============================================================
 
     private JButton logoutBtn() {
         JButton logoutBtn = new JButton("Logout");
