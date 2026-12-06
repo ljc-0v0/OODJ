@@ -69,11 +69,7 @@ public class AttendanceOfficer extends User{
                 }
             }
 
-            instructorRows.sort((a, b) -> {
-                int result = a[0].compareToIgnoreCase(b[0]);
-
-                return result;
-            });
+            instructorRows.sort((a, b) -> a[0].compareToIgnoreCase(b[0]));
 
             for (String[] row : instructorRows) {
                 model.addRow(row);
@@ -1036,12 +1032,21 @@ public class AttendanceOfficer extends User{
 
         JScrollPane scrollPane = new JScrollPane(table);
 
+        String[] filterOptions = {
+            "All",
+            "Student ID",
+            "Student Name"
+        };
+
+        JComboBox<String> filterBox = new JComboBox<>(filterOptions);
         JTextField searchField = new JTextField(15);
         JButton clearBtn = new JButton("Clear");
         JButton refreshBtn = new JButton("Refresh");
         JButton backBtn = new JButton("Back");
 
         JPanel searchPanel = new JPanel(new FlowLayout());
+        searchPanel.add(new JLabel("Filter By:"));
+        searchPanel.add(filterBox);
         searchPanel.add(new JLabel("Search:"));
         searchPanel.add(searchField);
         searchPanel.add(clearBtn);
@@ -1229,43 +1234,55 @@ public class AttendanceOfficer extends User{
 
         clearBtn.addActionListener(e -> {
             searchField.setText("");
+            filterBox.setSelectedIndex(0);
             sorter.setRowFilter(null);
             table.clearSelection();
         });
 
+        Runnable searchStudent = () -> {
+            String keyword = searchField.getText().trim();
+            int selectedFilter = filterBox.getSelectedIndex();
+
+            if (keyword.isEmpty()) {
+                sorter.setRowFilter(null);
+
+            } else if (selectedFilter == 0) {
+                sorter.setRowFilter(
+                        RowFilter.regexFilter(
+                                "(?i)" + java.util.regex.Pattern.quote(keyword),
+                                0, 1
+                        )
+                );
+
+            } else {
+                sorter.setRowFilter(
+                        RowFilter.regexFilter(
+                                "(?i)" + java.util.regex.Pattern.quote(keyword),
+                                selectedFilter - 1
+                        )
+                );
+            }
+        };
+
         searchField.getDocument().addDocumentListener(
                 new javax.swing.event.DocumentListener() {
-            private void search() {
-                String keyword = searchField.getText().trim();
-
-                if (keyword.isEmpty()) {
-                    sorter.setRowFilter(null);
-
-                } else {
-                    sorter.setRowFilter(
-                            RowFilter.regexFilter(
-                                    "(?i)" + java.util.regex.Pattern.quote(keyword),
-                                    0, 1
-                            )
-                    );
-                }
-            }
-
             @Override
             public void insertUpdate(javax.swing.event.DocumentEvent e) {
-                search();
+                searchStudent.run();
             }
 
             @Override
             public void removeUpdate(javax.swing.event.DocumentEvent e) {
-                search();
+                searchStudent.run();
             }
 
             @Override
             public void changedUpdate(javax.swing.event.DocumentEvent e) {
-                search();
+                searchStudent.run();
             }
         });
+
+        filterBox.addActionListener(e -> searchStudent.run());
 
         table.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override
