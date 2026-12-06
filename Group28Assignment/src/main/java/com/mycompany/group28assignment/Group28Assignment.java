@@ -109,6 +109,7 @@ public class Group28Assignment{
             case "Instructor" -> currentUser = new Instructor(userID);
             case "AttendanceOfficer" -> currentUser = new AttendanceOfficer(userID);
             case "Student"-> currentUser = new Student(userID);
+            case "Facility Officer" -> currentUser = new InventoryEquipmentManagement(userID);
             default -> {
                 JOptionPane.showMessageDialog(null,
                         "Unknown role: " + userRole,
