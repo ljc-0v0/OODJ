@@ -22,7 +22,7 @@ import javax.swing.table.DefaultTableCellRenderer;
 
 public class MyBookings extends javax.swing.JFrame {
 
-private static final java.util.logging.Logger logger =
+    private static final java.util.logging.Logger logger =
             java.util.logging.Logger.getLogger(MyBookings.class.getName());
 
     private final String studentID;
@@ -31,16 +31,16 @@ private static final java.util.logging.Logger logger =
     private final Path schedulesFile = Paths.get("data", "schedules.txt");
     private final Path walletFile    = Paths.get("data", "databalance.txt");
     private final Path paymentFile   = Paths.get("data", "datapayment.txt");
-    private static final int DURATION_COL = 3; 
+    private static final int DURATION_COL = 3; // 按你的 schedules.txt 调整
 
     /**
      * Creates new form MyBookings
      */
-public MyBookings() {
+    public MyBookings() {
         this("GUEST", null);
     }
 
-private void goBackToDashboard() {
+    private void goBackToDashboard() {
         dispose();
         if (parentDashboard != null) {
             parentDashboard.setLocationRelativeTo(null);
@@ -57,7 +57,7 @@ private void goBackToDashboard() {
         }
     }
 
-public MyBookings(String studentID, javax.swing.JFrame parentDashboard) {
+    public MyBookings(String studentID, javax.swing.JFrame parentDashboard) {
         this.studentID = studentID;
         this.parentDashboard = parentDashboard;
         initComponents();
@@ -66,10 +66,7 @@ public MyBookings(String studentID, javax.swing.JFrame parentDashboard) {
         setLocationRelativeTo(null);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 
-        if (txtTotalBookings != null) {
-            txtTotalBookings.setEditable(false);
-        }
-
+       
         if (cmbBookingID != null) {
             cmbBookingID.setModel(new javax.swing.DefaultComboBoxModel<>(
                     new String[]{"Show All", "Current Booking"}
@@ -99,7 +96,7 @@ public MyBookings(String studentID, javax.swing.JFrame parentDashboard) {
         loadBookings();
     }
 
-private java.util.Map<String, String> loadInstructorMap() {
+    private java.util.Map<String, String> loadInstructorMap() {
         java.util.Map<String, String> map = new java.util.HashMap<>();
         if (!Files.exists(schedulesFile)) {
             return map;
@@ -127,7 +124,7 @@ private java.util.Map<String, String> loadInstructorMap() {
     }
 }
 
-private String toAmPm(String time) {
+    private String toAmPm(String time) {
     String t = time.trim();
     if (t.toUpperCase().contains("AM") || t.toUpperCase().contains("PM")) {
         return t;
@@ -141,7 +138,7 @@ private String toAmPm(String time) {
 }
 
 // classID(大写) -> {ClassName, Instructor, Date, Time, Fee, Duration}
-private java.util.Map<String, String[]> loadClassMap() {
+    private java.util.Map<String, String[]> loadClassMap() {
     java.util.Map<String, String[]> map = new java.util.HashMap<>();
     if (!Files.exists(schedulesFile)) return map;
     try {
@@ -157,7 +154,7 @@ private java.util.Map<String, String[]> loadClassMap() {
     } catch (Exception ignored) {}
     return map;
 }
-private void loadBookings() {
+    private void loadBookings() {
     DefaultTableModel model = (DefaultTableModel) bookingtable.getModel();
     model.setRowCount(0);
 
@@ -171,11 +168,6 @@ private void loadBookings() {
 
     java.util.Map<String, String[]> classMap = loadClassMap();
     int activeTotal = 0;
-
-    if (!Files.exists(bookingsFile)) {
-        txtTotalBookings.setText("0");
-        return;
-    }
 
     try {
         for (String line : Files.readAllLines(bookingsFile, StandardCharsets.UTF_8)) {
@@ -224,14 +216,13 @@ private void loadBookings() {
                 bookingID, classID, className, instructor, date, time, fee, duration, status
             });
         }
-        txtTotalBookings.setText(String.valueOf(activeTotal));
     } catch (Exception ex) {
         JOptionPane.showMessageDialog(this, "Failed to load bookings: " + ex.getMessage());
     }
     applyStatusColors();
     sortByDateOldestFirst();
 }
-private String formatFee(String rawFee) {
+    private String formatFee(String rawFee) {
     try {
         return String.format(java.util.Locale.US, "%.2f", Double.parseDouble(rawFee));
     } catch (Exception e) {
@@ -239,7 +230,7 @@ private String formatFee(String rawFee) {
     }
 }
 
-private java.util.Map<String, String> loadDurationMap() {
+    private java.util.Map<String, String> loadDurationMap() {
         java.util.Map<String, String> map = new java.util.HashMap<>();
         if (!Files.exists(schedulesFile)) return map;
         try {
@@ -256,7 +247,7 @@ private java.util.Map<String, String> loadDurationMap() {
     }
 
     /** "1", "2", "1 hour", "2 hours" -> 60, 120. "90 min" -> 90. Default 60. */
-private int parseMinutes(String raw) {
+    private int parseMinutes(String raw) {
         try {
             String s = raw.toLowerCase().trim();
             double num = Double.parseDouble(s.replaceAll("[^0-9.]", ""));
@@ -267,7 +258,7 @@ private int parseMinutes(String raw) {
         }
     }
 
-private void cancelSelectedBooking() {
+    private void cancelSelectedBooking() {
     int viewRow = bookingtable.getSelectedRow();
     if (viewRow < 0) {
         JOptionPane.showMessageDialog(this, "Please select a booking first.");
@@ -277,6 +268,7 @@ private void cancelSelectedBooking() {
 
     DefaultTableModel model = (DefaultTableModel) bookingtable.getModel();
     String bookingID = model.getValueAt(selectedRow, 0).toString();
+    String classID   = model.getValueAt(selectedRow, 1).toString();   
     String className = model.getValueAt(selectedRow, 2).toString();
     String date      = model.getValueAt(selectedRow, 4).toString().trim();
     String time      = model.getValueAt(selectedRow, 5).toString();
@@ -357,7 +349,7 @@ private void cancelSelectedBooking() {
                 StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
 
         double newBalance = refundToWallet(studentID, refund);
-        recordRefund(refund, className);
+        recordRefund(refund, classID);
         loadBookings();
         applyStatusColors();
         sortByDateOldestFirst();
@@ -369,7 +361,7 @@ private void cancelSelectedBooking() {
     }
 }
     /** Adds refund to the student's wallet and returns the new balance. */
-private double refundToWallet(String id, double amount) throws java.io.IOException {
+    private double refundToWallet(String id, double amount) throws java.io.IOException {
         List<String> lines = Files.exists(walletFile)
                 ? Files.readAllLines(walletFile, StandardCharsets.UTF_8)
                 : new ArrayList<>();
@@ -396,7 +388,7 @@ private double refundToWallet(String id, double amount) throws java.io.IOExcepti
                 StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
         return balance;
     }
-private void applyStatusColors() {
+    private void applyStatusColors() {
     DefaultTableCellRenderer renderer = new DefaultTableCellRenderer() {
         @Override
         public Component getTableCellRendererComponent(JTable table, Object value,
@@ -436,7 +428,7 @@ private void applyStatusColors() {
         bookingtable.getColumnModel().getColumn(i).setCellRenderer(renderer);
     }
 }
-private void sortByDateOldestFirst() {
+    private void sortByDateOldestFirst() {
     javax.swing.table.TableRowSorter<javax.swing.table.TableModel> sorter =
             new javax.swing.table.TableRowSorter<>(bookingtable.getModel());
     bookingtable.setRowSorter(sorter);
@@ -459,27 +451,12 @@ private void sortByDateOldestFirst() {
     sorter.setSortKeys(keys);
     sorter.sort();
 }
-private void recordRefund(double amount, String className) throws java.io.IOException {
-        int max = 0;
-        if (Files.exists(paymentFile)) {
-            for (String line : Files.readAllLines(paymentFile, StandardCharsets.UTF_8)) {
-                if (line.isBlank()) continue;
-                String id = line.split("\\|")[0].trim();
-                if (id.matches("T\\d+")) {
-                    max = Math.max(max, Integer.parseInt(id.substring(1)));
-                }
-            }
-        }
-        String newId = String.format("T%06d", max + 1);
-        String now = java.time.LocalDateTime.now()
-                .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
-        String record = String.format(java.util.Locale.US, "%s|%s|%s|+RM%.2f|Refund - %s",
-                newId, studentID, now, amount, className);
-
-        Files.createDirectories(paymentFile.getParent());
-        Files.write(paymentFile, java.util.Collections.singletonList(record), StandardCharsets.UTF_8,
-                StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+    private void recordRefund(double amount, String classID) throws java.io.IOException {
+        PaymentUtil.record(studentID, amount, "Refund (" + classID + ")");
     }
+    
+    // <editor-fold defaultstate="collapsed" desc="Generated Code">
+    
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">                          
     private void initComponents() {
@@ -488,11 +465,9 @@ private void recordRefund(double amount, String className) throws java.io.IOExce
         jScrollPane1 = new javax.swing.JScrollPane();
         bookingtable = new javax.swing.JTable();
         btnCancel = new javax.swing.JButton();
-        jLabel2 = new javax.swing.JLabel();
         btnsearch = new javax.swing.JButton();
         btnreset = new javax.swing.JButton();
         btnBack = new javax.swing.JButton();
-        txtTotalBookings = new javax.swing.JTextField();
         txtSearch = new javax.swing.JTextField();
         btnRefresh = new javax.swing.JButton();
         jLabel3 = new javax.swing.JLabel();
@@ -524,8 +499,6 @@ private void recordRefund(double amount, String className) throws java.io.IOExce
 
         btnCancel.setText("Cancel");
 
-        jLabel2.setText("Total Bookings:");
-
         btnsearch.setText("Search");
 
         btnreset.setText("Reset ");
@@ -547,15 +520,8 @@ private void recordRefund(double amount, String className) throws java.io.IOExce
         layout.setHorizontalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(layout.createSequentialGroup()
-                .addGap(23, 23, 23)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING, false)
-                    .addGroup(javax.swing.GroupLayout.Alignment.LEADING, layout.createSequentialGroup()
-                        .addGap(31, 31, 31)
-                        .addComponent(btnRefresh, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
-                    .addGroup(javax.swing.GroupLayout.Alignment.LEADING, layout.createSequentialGroup()
-                        .addComponent(jLabel2, javax.swing.GroupLayout.PREFERRED_SIZE, 93, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(txtTotalBookings, javax.swing.GroupLayout.PREFERRED_SIZE, 71, javax.swing.GroupLayout.PREFERRED_SIZE)))
+                .addGap(54, 54, 54)
+                .addComponent(btnRefresh, javax.swing.GroupLayout.PREFERRED_SIZE, 139, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                 .addComponent(btnCancel, javax.swing.GroupLayout.PREFERRED_SIZE, 145, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addGap(74, 74, 74))
@@ -606,11 +572,7 @@ private void recordRefund(double amount, String className) throws java.io.IOExce
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(btnRefresh)
                     .addComponent(btnCancel))
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(jLabel2)
-                    .addComponent(txtTotalBookings, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 40, Short.MAX_VALUE)
                 .addComponent(btnBack)
                 .addContainerGap())
         );
@@ -618,7 +580,7 @@ private void recordRefund(double amount, String className) throws java.io.IOExce
         pack();
     }// </editor-fold>                        
 
-private void formWindowOpened(java.awt.event.WindowEvent evt) {                                  
+    private void formWindowOpened(java.awt.event.WindowEvent evt) {                                  
         // TODO add your handling code here:
           applyStatusColors();
           sortByDateOldestFirst();
@@ -627,7 +589,7 @@ private void formWindowOpened(java.awt.event.WindowEvent evt) {
     /**
      * @param args the command line arguments
      */
-public static void main(String args[]) {
+    public static void main(String args[]) {
        try {
             for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
                 if ("Nimbus".equals(info.getName())) {
@@ -654,11 +616,9 @@ public static void main(String args[]) {
     private javax.swing.JComboBox<String> cmbBookingID;
     private javax.swing.JComboBox<String> cmbFilter;
     private javax.swing.JLabel jLabel1;
-    private javax.swing.JLabel jLabel2;
     private javax.swing.JLabel jLabel3;
     private javax.swing.JLabel jLabel4;
     private javax.swing.JScrollPane jScrollPane1;
     private javax.swing.JTextField txtSearch;
-    private javax.swing.JTextField txtTotalBookings;
     // End of variables declaration                   
 }
