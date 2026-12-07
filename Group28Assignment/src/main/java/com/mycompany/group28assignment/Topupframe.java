@@ -30,21 +30,52 @@ private static final java.util.logging.Logger logger = java.util.logging.Logger.
 
 private static final String BALANCE_FILE = "data/databalance.txt";
 private static final String PAYMENT_FILE = "data/datapayment.txt"; 
+private static final String CLASS_FILE ="data/schedules.txt";  
+
+private java.util.Map<String, String> loadClassNames() {
+    java.util.Map<String, String> map = new java.util.HashMap<>();
+    File file = new File(CLASS_FILE);
+    if (!file.exists()) {
+        return map;
+    }
+    try (BufferedReader br = new BufferedReader(new FileReader(file))) {
+        String line;
+        while ((line = br.readLine()) != null) {
+            if (line.isBlank()) continue;
+            String[] p = line.split("\\|");
+            if (p.length >= 2) {
+                map.put(p[0].trim(), p[1].trim());   // p[0] = 班级ID, p[1] = 班级名称
+            }
+        }
+    } catch (IOException e) {
+        logger.log(java.util.logging.Level.WARNING, "Failed to read class names", e);
+    }
+    return map;
+}
+
+// "Payment (C000009)" -> "Payment Yoga"，"Refund (C000009)" -> "Refund Yoga"
+private String formatDescription(String desc, java.util.Map<String, String> classNames) {
+    Matcher m = Pattern.compile("^(Payment|Refund)\\s*(?:.*?)\\s*\\((C\\d+)\\)\\s*$",
+            Pattern.CASE_INSENSITIVE).matcher(desc.trim());
+    if (m.matches()) {
+        String name = classNames.get(m.group(2));
+        // 找到名称就显示名称；找不到也至少把 ID 去掉
+        return name != null ? m.group(1) + " " + name : m.group(1);
+    }
+    return desc;   // Top Up E-Wallet 保持不变
+}
 private final String studentID;
 
 public Topupframe(String studentID) {
     this.studentID = studentID;
     initComponents();
-    tblHistory.setDefaultEditor(Object.class, null); // 加这一行禁止编辑
+    tblHistory.setDefaultEditor(Object.class, null); 
     setupReceiptView();
 
-    // 关闭窗口时只关这一页，不退出整个程序
     setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 
-    // Back 回到学生主页（MainFrame 一直开着）
     btnBack.addActionListener(e -> dispose());
 
-    // Refresh 刷新余额和记录
     btnRefresh.addActionListener(e -> {
         refreshBalanceDisplay();
         loadTransactionHistory();
@@ -175,10 +206,25 @@ private void recordTopUpTransaction(double amount) {
         String now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
         String line = String.format(Locale.US, "%s|%s|%s|+RM%.2f|Top Up E-Wallet",
                 id, studentID, now, amount);
+
+        
+        boolean needNewLine = false;
+        if (file.exists() && file.length() > 0) {
+            try (RandomAccessFile raf = new RandomAccessFile(file, "r")) {
+                raf.seek(file.length() - 1);
+                int last = raf.read();
+                needNewLine = (last != '\n');
+            }
+        }
+
         try (BufferedWriter bw = new BufferedWriter(new FileWriter(file, true))) {
+            if (needNewLine) {
+                bw.newLine();
+            }
             bw.write(line);
             bw.newLine();
         }
+         
     } catch (IOException e) {
         e.printStackTrace();
         JOptionPane.showMessageDialog(this, "Failed to save transaction record.");
@@ -195,17 +241,17 @@ private void loadTransactionHistory() {
     }
 
     java.util.List<Object[]> rows = new java.util.ArrayList<>();
-    java.time.format.DateTimeFormatter txFmt =
-            java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-
-    try (BufferedReader br = new BufferedReader(new FileReader(file))) {
+    java.util.Map<String, String> classNames = loadClassNames();
+    
+     try (BufferedReader br = new BufferedReader(new FileReader(file))) {
         String line;
         while ((line = br.readLine()) != null) {
             if (line.trim().isEmpty()) continue;
             String[] parts = line.split("\\|");
             if (parts.length >= 5 && parts[1].trim().equals(studentID)) {
                 rows.add(new Object[]{
-                    parts[0].trim(), parts[2].trim(), parts[3].trim(), parts[4].trim()
+                    parts[0].trim(), parts[2].trim(), parts[3].trim(),
+                    formatDescription(parts[4].trim(), classNames)   // 改在这里
                 });
             }
         }
@@ -213,11 +259,11 @@ private void loadTransactionHistory() {
         logger.log(java.util.logging.Level.WARNING, "Failed to load transaction history", e);
         return;
     }
-
-rows.sort((a, b) -> {
+     
+     rows.sort((a, b) -> {
         String idA = a[0] != null ? a[0].toString().trim() : "";
         String idB = b[0] != null ? b[0].toString().trim() : "";
-        return idB.compareToIgnoreCase(idA); // RecordID 从大到小（T000046 -> T000045 -> T000044）
+        return idB.compareToIgnoreCase(idA);
     });
 
     for (Object[] row : rows) {
@@ -231,6 +277,7 @@ private String toSubject(String full) {
     }
     String text = full.trim();
 
+    // 如果是 Refund，直接完整显示，不用双击
     if (text.toLowerCase(Locale.ROOT).startsWith("refund")) {
         return text;
     }
@@ -248,13 +295,9 @@ private void setupReceiptView() {
         public Component getTableCellRendererComponent(JTable table, Object value,
                 boolean isSelected, boolean hasFocus, int row, int column) {
 
-            Object displayValue = value;
-            if (column == 3) {
-                displayValue = toSubject(value == null ? "" : value.toString());
-            }
-
+            
             Component c = super.getTableCellRendererComponent(
-                    table, displayValue, isSelected, false, row, column);
+                    table, value, isSelected, false, row, column);
 
             int modelRow = table.convertRowIndexToModel(row);
             Object amountObj = table.getModel().getValueAt(modelRow, 2);
@@ -265,10 +308,10 @@ private void setupReceiptView() {
                 c.setForeground(table.getSelectionForeground());
             } else if (amountText.startsWith("+")) {
                 c.setBackground(new Color(232, 248, 236));
-                c.setForeground(column == 2 ? new Color(0, 135, 45) : Color.BLACK);
+                c.setForeground(Color.BLACK);
             } else if (amountText.startsWith("-")) {
                 c.setBackground(new Color(253, 234, 234));
-                c.setForeground(column == 2 ? new Color(185, 25, 25) : Color.BLACK);
+                c.setForeground(Color.BLACK);
             } else {
                 c.setBackground(Color.WHITE);
                 c.setForeground(Color.BLACK);
@@ -280,6 +323,7 @@ private void setupReceiptView() {
     for (int i = 0; i < tblHistory.getColumnCount(); i++) {
         tblHistory.getColumnModel().getColumn(i).setCellRenderer(rowRenderer);
     }
+    tblHistory.removeColumn(tblHistory.getColumnModel().getColumn(0));
 
     tblHistory.addMouseListener(new MouseAdapter() {
         @Override
@@ -381,25 +425,26 @@ private void showReceipt() {
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                 .addComponent(btnRefresh, javax.swing.GroupLayout.PREFERRED_SIZE, 159, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addGap(60, 60, 60))
+            .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, layout.createSequentialGroup()
+                .addGap(0, 12, Short.MAX_VALUE)
+                .addComponent(jScrollPane1, javax.swing.GroupLayout.PREFERRED_SIZE, 586, javax.swing.GroupLayout.PREFERRED_SIZE))
             .addGroup(layout.createSequentialGroup()
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addGroup(layout.createSequentialGroup()
                         .addGap(32, 32, 32)
                         .addComponent(jLabel1, javax.swing.GroupLayout.PREFERRED_SIZE, 248, javax.swing.GroupLayout.PREFERRED_SIZE))
                     .addGroup(layout.createSequentialGroup()
-                        .addGap(152, 152, 152)
-                        .addComponent(lblBalance, javax.swing.GroupLayout.PREFERRED_SIZE, 77, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                            .addComponent(lblTopUp, javax.swing.GroupLayout.PREFERRED_SIZE, 129, javax.swing.GroupLayout.PREFERRED_SIZE)
-                            .addComponent(txtBalance, javax.swing.GroupLayout.PREFERRED_SIZE, 121, javax.swing.GroupLayout.PREFERRED_SIZE)))
+                        .addGap(249, 249, 249)
+                        .addComponent(lblTopUp, javax.swing.GroupLayout.PREFERRED_SIZE, 129, javax.swing.GroupLayout.PREFERRED_SIZE))
                     .addGroup(layout.createSequentialGroup()
-                        .addGap(183, 183, 183)
+                        .addGap(182, 182, 182)
+                        .addComponent(lblBalance, javax.swing.GroupLayout.PREFERRED_SIZE, 77, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addGap(18, 18, 18)
+                        .addComponent(txtBalance, javax.swing.GroupLayout.PREFERRED_SIZE, 121, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addGroup(layout.createSequentialGroup()
+                        .addGap(201, 201, 201)
                         .addComponent(btnTopUpEWallet, javax.swing.GroupLayout.PREFERRED_SIZE, 162, javax.swing.GroupLayout.PREFERRED_SIZE)))
-                .addContainerGap(234, Short.MAX_VALUE))
-            .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, layout.createSequentialGroup()
-                .addGap(0, 0, Short.MAX_VALUE)
-                .addComponent(jScrollPane1, javax.swing.GroupLayout.PREFERRED_SIZE, 586, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
         );
         layout.setVerticalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
@@ -409,7 +454,7 @@ private void showReceipt() {
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(txtBalance, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(lblBalance))
+                    .addComponent(lblBalance, javax.swing.GroupLayout.PREFERRED_SIZE, 20, javax.swing.GroupLayout.PREFERRED_SIZE))
                 .addGap(16, 16, 16)
                 .addComponent(btnTopUpEWallet, javax.swing.GroupLayout.PREFERRED_SIZE, 54, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
