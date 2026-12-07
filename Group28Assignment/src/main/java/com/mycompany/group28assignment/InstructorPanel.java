@@ -23,6 +23,11 @@ public class InstructorPanel extends JPanel {
     private final Path ratings = dataDir.resolve("ratings.txt");
     private final Path idCounters = dataDir.resolve("instructor_id_counters.properties");
 
+    private static final String SCHEDULE_FILE = "data/schedules.txt";
+    private static final String BOOKING_FILE = "data/bookings.txt";
+    private static final String PAYMENT_FILE = "data/datapayment.txt";
+    private static final String WALLET_FILE = "data/databalance.txt";
+
     private static final DateTimeFormatter DISPLAY_DATE =
             DateTimeFormatter.ofPattern("dd-MM-uuuu");
 
@@ -82,6 +87,110 @@ public class InstructorPanel extends JPanel {
             new TableRowSorter<>(model);
 
     private final List<String[]> records = new ArrayList<>();
+
+    public static synchronized int cancelClassAndRefund(String classId) throws IOException {
+        return cancelClassAndRefund(classId, null);
+    }
+
+    private static synchronized int cancelClassAndRefund(String classId, String[] edited) throws IOException {
+        Path schedule = Paths.get(SCHEDULE_FILE);
+        Path booking = Paths.get(BOOKING_FILE);
+        Path payment = Paths.get(PAYMENT_FILE);
+        Path wallet = Paths.get(WALLET_FILE);
+        List<String> schedules = Files.readAllLines(schedule, StandardCharsets.UTF_8);
+        java.math.BigDecimal fee = null;
+        for (int i = 0; i < schedules.size(); i++) {
+            String[] p = schedules.get(i).split("\\s*\\|\\s*", -1);
+            if (!p[0].equalsIgnoreCase(classId)) continue;
+            if (p.length < 8) throw new IOException("Invalid schedule record.");
+            if ("Cancelled".equalsIgnoreCase(p[6])) return 0;
+            fee = money(p[7]);
+            if (edited != null) p = edited.clone();
+            p[6] = "Cancelled";
+            schedules.set(i, String.join(" | ", p));
+            break;
+        }
+        if (fee == null) return -1;
+        List<String> bookings = readOptional(booking);
+        List<String> payments = readOptional(payment);
+        List<String> balances = readOptional(wallet);
+        int lastId = 0;
+        for (String line : payments) {
+            if (line.isBlank()) continue;
+            String id = line.split("\\|", -1)[0].trim();
+            if (!id.matches("T\\d+")) throw new IOException("Invalid payment ID: " + id);
+            try { lastId = Math.max(lastId, Integer.parseInt(id.substring(1))); }
+            catch (NumberFormatException ex) { throw new IOException("Invalid payment ID", ex); }
+        }
+        int count = 0;
+        String now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+        for (int i = 0; i < bookings.size(); i++) {
+            String[] p = bookings.get(i).split("\\s*\\|\\s*", -1);
+            if (p.length < 4 || !classId.equalsIgnoreCase(p[2]) || !"Booked".equalsIgnoreCase(p[3])) continue;
+            String uid = p[1].trim();
+            if (uid.isEmpty()) throw new IOException("Booking has no student ID.");
+            p[3] = "Cancelled";
+            bookings.set(i, String.join(" | ", p));
+            boolean found = false;
+            for (int j = 0; j < balances.size(); j++) {
+                String[] w = balances.get(j).split("\\|", -1);
+                if (!uid.equalsIgnoreCase(w[0].trim())) continue;
+                if (found || w.length < 2) throw new IOException("Invalid wallet for " + uid);
+                balances.set(j, uid + "|" + money(w[1]).add(fee).toPlainString());
+                found = true;
+            }
+            if (!found) balances.add(uid + "|" + fee.toPlainString());
+            payments.add(String.format(Locale.US, "T%07d|%s|%s|+RM%s|Refund (%s)",
+                    ++lastId, uid, now, fee.toPlainString(), classId));
+            count++;
+        }
+        Map<Path, List<String>> changes = new LinkedHashMap<>();
+        if (count > 0) {
+            changes.put(wallet, balances);
+            changes.put(payment, payments);
+            changes.put(booking, bookings);
+        }
+        changes.put(schedule, schedules);
+        // Prepare all data before writing; restore original bytes if a write fails.
+        Map<Path, byte[]> backups = new LinkedHashMap<>();
+        for (Path path : changes.keySet()) backups.put(path, Files.exists(path) ? Files.readAllBytes(path) : null);
+        List<Path> attempted = new ArrayList<>();
+        try {
+            for (Map.Entry<Path, List<String>> entry : changes.entrySet()) {
+                attempted.add(entry.getKey());
+                Files.write(entry.getKey(), entry.getValue(), StandardCharsets.UTF_8);
+            }
+        } catch (IOException ex) {
+            for (Path path : attempted) {
+                try {
+                    byte[] original = backups.get(path);
+                    if (original == null) Files.deleteIfExists(path); else Files.write(path, original);
+                } catch (IOException rollback) { ex.addSuppressed(rollback); }
+            }
+            throw ex;
+        }
+        return count;
+    }
+
+    private static java.math.BigDecimal money(String value) throws IOException {
+        try {
+            java.math.BigDecimal amount = new java.math.BigDecimal(value.trim()).setScale(2, java.math.RoundingMode.UNNECESSARY);
+            if (amount.signum() < 0) throw new NumberFormatException();
+            return amount;
+        } catch (RuntimeException ex) { throw new IOException("Invalid monetary amount: " + value, ex); }
+    }
+
+    private static List<String> readOptional(Path path) throws IOException {
+        return Files.exists(path) ? Files.readAllLines(path, StandardCharsets.UTF_8) : new ArrayList<>();
+    }
+
+    private static boolean hasBookings(String classId) throws IOException {
+        for (String line : readOptional(Paths.get(BOOKING_FILE))) {
+            String[] p = line.split("\\s*\\|\\s*", -1);
+            if (p.length >= 3 && classId.equalsIgnoreCase(p[2])) return true;
+        }
+        return false;
+    }
 
     private static class Equipment {
         final String id;
@@ -530,18 +639,28 @@ public class InstructorPanel extends JPanel {
     private void displayRecords() {
         model.setRowCount(0);
 
+        Map<String, String> names = new HashMap<>();
+        try {
+            for (String line : readOptional(dataDir.resolve("users.txt"))) {
+                String[] p = line.split("\\|", -1);
+                if (p.length >= 2) names.put(p[0].trim(), p[1].trim());
+            }
+        } catch (IOException ex) { showError("Cannot load user names: " + ex.getMessage()); }
         for (String[] record : records) {
             String[] display = record.clone();
 
             if (section == 0) {
                 display[3] = formatDate(record[3]);
+                display[9] = names.getOrDefault(record[9], record[9]);
             } else if (section == 1) {
                 display[5] = formatDate(record[5]);
+                display[7] = names.getOrDefault(record[7], record[7]);
             }
 
             model.addRow(display);
         }
 
+        sorter.setSortKeys(Collections.singletonList(new RowSorter.SortKey(0, SortOrder.DESCENDING)));
         filter();
     }
 
@@ -1074,8 +1193,23 @@ public class InstructorPanel extends JPanel {
                 : showProblemForm(original);
 
         if (updated != null) {
-            records.set(index, updated);
-            saveRecords();
+            if (section == 0 && "Cancelled".equalsIgnoreCase(original[6])
+                    && !"Cancelled".equalsIgnoreCase(updated[6])) {
+                showError("Cancelled classes cannot be reopened. Create a new class instead.");
+                return;
+            }
+            if (section == 0 && !"Cancelled".equalsIgnoreCase(original[6])
+                    && "Cancelled".equalsIgnoreCase(updated[6])) {
+                try {
+                    int result = cancelClassAndRefund(original[0], updated);
+                    if (result < 0) showError("Class not found.");
+                    else JOptionPane.showMessageDialog(this, "Class cancelled. Refunded " + result + " student(s).");
+                    loadRecords();
+                } catch (IOException ex) { showError("Failed to cancel class: " + ex.getMessage()); }
+            } else {
+                records.set(index, updated);
+                saveRecords();
+            }
         }
     }
 
@@ -1096,6 +1230,28 @@ public class InstructorPanel extends JPanel {
 
     private void deleteExisting(String[] existing) {
         if (!canEdit(existing)) return;
+        if (section == 0) {
+            try {
+                if (hasBookings(existing[0])) {
+                    if ("Cancelled".equalsIgnoreCase(existing[6])) {
+                        showError("This class is already cancelled and has booking history.");
+                        return;
+                    }
+                    int confirm = JOptionPane.showConfirmDialog(this,
+                            "This class has bookings. Cancel it and refund booked students instead?",
+                            "Confirm Cancel", JOptionPane.YES_NO_OPTION);
+                    if (confirm != JOptionPane.YES_OPTION) return;
+                    int result = cancelClassAndRefund(existing[0]);
+                    if (result < 0) showError("Class not found.");
+                    else JOptionPane.showMessageDialog(this, "Class cancelled. Refunded " + result + " student(s).");
+                    loadRecords();
+                    return;
+                }
+            } catch (IOException ex) {
+                showError("Cannot cancel class: " + ex.getMessage());
+                return;
+            }
+        }
         int answer = JOptionPane.showConfirmDialog(
                 this,
                 "Permanently delete " + existing[0] + "?",
