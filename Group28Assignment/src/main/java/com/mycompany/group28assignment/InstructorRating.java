@@ -778,7 +778,10 @@ public class InstructorRating extends javax.swing.JFrame {
     /**
      * @param args the command line arguments
      */
-   
+    public static void main(String args[]) {
+         java.awt.EventQueue.invokeLater(() ->
+                JOptionPane.showMessageDialog(null, "Please open this page through Student Login."));
+    }
 
     // Variables declaration - do not modify                     
     private javax.swing.JRadioButton btn1;

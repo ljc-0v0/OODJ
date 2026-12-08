@@ -546,394 +546,273 @@ public class AttendanceOfficer extends User{
         return panel;
     }
 
+    private static final Color BG = new Color(244, 246, 249);
+    private static final Color BORDER = new Color(222, 227, 234);
+    private static final Color TEXT = new Color(30, 41, 59);
+    private static final Color MUTED = new Color(100, 116, 139);
+    private static final Color ABSENT = new Color(239, 154, 154);  
+    private static final Color PRESENT = new Color(165, 214, 167); 
+    private static final Color LATE = new Color(240, 208, 110);    
+
+    private void styleButton(AbstractButton b, Color bg, Color fg, Color line) {
+        b.setUI(new javax.swing.plaf.basic.BasicButtonUI());
+        b.setOpaque(true);
+        b.setBackground(bg);
+        b.setForeground(fg);
+        b.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        b.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(line),
+                BorderFactory.createEmptyBorder(7, 16, 7, 16)));
+    }
+
     public JPanel markAttendance(MainFrame mainFrame, String attendanceID) {
-        JPanel panel = new JPanel(new BorderLayout(10, 10));
+        JPanel panel = new JPanel(new BorderLayout(0, 12));
+        panel.setBackground(BG);
+        panel.setBorder(BorderFactory.createEmptyBorder(20, 24, 16, 24));
 
-        JLabel title = new JLabel(
-                "Mark Attendance - " + attendanceID,
-                JLabel.CENTER
-        );
-        title.setFont(new Font("Arial", Font.BOLD, 22));
-
-        Map<String, String> statusMap = new LinkedHashMap<>();
+        Path recordPath = getDataFile("studentAttendance.txt");
+        Map<String, String> statusMap = new HashMap<>();
         Map<String, JPanel> rowMap = new LinkedHashMap<>();
         Map<String, String> studentNames = new LinkedHashMap<>();
 
-        Set<String> bookedStudents = new LinkedHashSet<>();
-
         try {
-            Path attendancePath = getDataFile("attendanceList.txt");
-            Path bookingPath = getDataFile("bookings.txt");
-            Path usersPath = getDataFile("users.txt");
-            Path studentAttendancePath = getDataFile("studentAttendance.txt");
-
-            if (Files.notExists(attendancePath)) {
-                JOptionPane.showMessageDialog(panel, "Attendance list file not found.");
-                return panel;
-            }
-
-            if (Files.notExists(bookingPath)) {
-                JOptionPane.showMessageDialog(panel, "Booking file not found.");
-                return panel;
-            }
-
-            if (Files.notExists(usersPath)) {
-                JOptionPane.showMessageDialog(panel, "Users file not found.");
-                return panel;
-            }
-
-            if (Files.notExists(studentAttendancePath)) {
-                Files.createFile(studentAttendancePath);
-            }
+            checkStudentAttendanceFile();
 
             String classID = "";
-
-            List<String> attendanceLines = Files.readAllLines(attendancePath);
-
-            for (String line : attendanceLines) {
-                if (line.trim().isEmpty()) {
-                    continue;
-                }
-
-                String[] parts = line.split("\\|", -1);
-
-                if (parts.length >= 2
-                        && parts[0].trim().equals(attendanceID)) {
-                    classID = parts[1].trim();
+            for (String line : Files.readAllLines(getDataFile("attendanceList.txt"))) {
+                String[] p = line.split("\\|", -1);
+                if (p.length >= 2 && p[0].trim().equals(attendanceID)) {
+                    classID = p[1].trim();
                     break;
                 }
             }
-
             if (classID.isEmpty()) {
                 JOptionPane.showMessageDialog(panel, "Class ID not found.");
                 return panel;
             }
 
-            List<String> bookingLines = Files.readAllLines(bookingPath);
-
-            for (String line : bookingLines) {
-                if (line.trim().isEmpty()) {
-                    continue;
-                }
-
-                String[] parts = line.split("\\|", -1);
-
-                if (parts.length < 9) {
-                    continue;
-                }
-
-                String userID = parts[1].trim();
-                String bookingClassID = parts[2].trim();
-                String bookingStatus = parts[parts.length - 1].trim();
-
-                if (!bookingClassID.equals(classID)) {
-                    continue;
-                }
-
-                if (!bookingStatus.equalsIgnoreCase("Booked")) {
-                    continue;
-                }
-
-                bookedStudents.add(userID);
-            }
-
-            List<String> userLines = Files.readAllLines(usersPath);
-
-            for (String line : userLines) {
-                if (line.trim().isEmpty()) {
-                    continue;
-                }
-
-                String[] parts = line.split("\\|", -1);
-
-                if (parts.length < 6) {
-                    continue;
-                }
-
-                String userID = parts[0].trim();
-                String userName = parts[1].trim();
-                String role = parts[5].trim();
-
-                if (role.equalsIgnoreCase("Student")
-                        && bookedStudents.contains(userID)) {
-                    studentNames.put(userID, userName);
+            Set<String> booked = new HashSet<>();
+            for (String line : Files.readAllLines(getDataFile("bookings.txt"))) {
+                String[] p = line.split("\\|", -1);
+                if (p.length >= 9 && p[2].trim().equals(classID)
+                        && p[p.length - 1].trim().equalsIgnoreCase("Booked")) {
+                    booked.add(p[1].trim());
                 }
             }
 
-            List<String[]> sortedStudents = new ArrayList<>();
-
-            for (Map.Entry<String, String> entry : studentNames.entrySet()) {
-                sortedStudents.add(new String[]{
-                    entry.getKey(),
-                    entry.getValue()
-                });
+            List<String[]> students = new ArrayList<>();
+            for (String line : Files.readAllLines(getDataFile("users.txt"))) {
+                String[] p = line.split("\\|", -1);
+                if (p.length >= 6 && p[5].trim().equalsIgnoreCase("Student")
+                        && booked.contains(p[0].trim())) {
+                    students.add(new String[]{p[0].trim(), p[1].trim()});
+                }
             }
-
-            sortedStudents.sort((a, b) -> {
-                int result = a[1].compareToIgnoreCase(b[1]);
-
-                return result != 0 ? result : a[0].compareTo(b[0]);
+            students.sort((a, b) -> {
+                int r = a[1].compareToIgnoreCase(b[1]);
+                return r != 0 ? r : a[0].compareTo(b[0]);
             });
-
-            studentNames.clear();
-
-            for (String[] student : sortedStudents) {
-                studentNames.put(student[0], student[1]);
+            for (String[] s : students) {
+                studentNames.put(s[0], s[1]);
             }
 
-            List<String> attendanceRecordLines =
-                    Files.readAllLines(studentAttendancePath);
-
-            for (String line : attendanceRecordLines) {
-                if (line.trim().isEmpty()) {
-                    continue;
-                }
-
-                String[] parts = line.split("\\|", -1);
-
-                if (parts.length >= 3
-                        && parts[0].trim().equals(attendanceID)) {
-                    statusMap.put(
-                            parts[1].trim(),
-                            parts[2].trim().isEmpty() ? "Absent" : parts[2].trim()
-                    );
+            for (String line : Files.readAllLines(recordPath)) {
+                String[] p = line.split("\\|", -1);
+                if (p.length >= 3 && p[0].trim().equals(attendanceID)) {
+                    statusMap.put(p[1].trim(),
+                            p[2].trim().isEmpty() ? "Absent" : p[2].trim());
                 }
             }
 
             List<String> newRecords = new ArrayList<>();
-
-            for (String userID : studentNames.keySet()) {
-                if (!statusMap.containsKey(userID)) {
-                    statusMap.put(userID, "Absent");
-                    newRecords.add(attendanceID + "|" + userID + "|Absent");
+            for (String id : studentNames.keySet()) {
+                if (!statusMap.containsKey(id)) {
+                    statusMap.put(id, "Absent");
+                    newRecords.add(attendanceID + "|" + id + "|Absent");
                 }
             }
-
             if (!newRecords.isEmpty()) {
-                Files.write(
-                        studentAttendancePath,
-                        newRecords,
-                        StandardOpenOption.CREATE,
-                        StandardOpenOption.APPEND
-                );
+                Files.write(recordPath, newRecords, StandardOpenOption.APPEND);
             }
-
-            JPanel studentListPanel = new JPanel();
-            studentListPanel.setLayout(new BoxLayout(
-                    studentListPanel, BoxLayout.Y_AXIS
-            ));
-
-            if (studentNames.isEmpty()) {
-                JLabel noStudentLabel = new JLabel(
-                        "No booked students found for this class."
-                );
-                noStudentLabel.setHorizontalAlignment(SwingConstants.CENTER);
-
-                studentListPanel.add(noStudentLabel);
-
-            } else {
-                for (String studentID : studentNames.keySet()) {
-                    String studentName = studentNames.get(studentID);
-
-                    String status = statusMap.get(studentID);
-
-                    JPanel studentRow = new JPanel(new BorderLayout(10, 0));
-                    studentRow.setBorder(
-                            BorderFactory.createEmptyBorder(10, 10, 10, 10)
-                    );
-                    studentRow.setMaximumSize(
-                            new Dimension(Integer.MAX_VALUE, 55)
-                    );
-                    studentRow.setOpaque(true);
-
-                    JLabel nameLabel = new JLabel(
-                            studentName + " (" + studentID + ")"
-                    );
-
-                    nameLabel.setFont(new Font("Arial", Font.BOLD, 14));
-
-                    JPanel buttonPanel = new JPanel(
-                            new FlowLayout(FlowLayout.RIGHT, 5, 0)
-                    );
-                    buttonPanel.setOpaque(false);
-
-                    JButton absentBtn = new JButton("Absent");
-                    JButton presentBtn = new JButton("Present");
-                    JButton lateBtn = new JButton("Late");
-
-                    JButton[] buttons = {
-                        absentBtn, presentBtn, lateBtn
-                    };
-
-                    for (JButton button : buttons) {
-                        button.setFocusPainted(false);
-                        button.setOpaque(false);
-                        button.setContentAreaFilled(false);
-                        button.setBorderPainted(false);
-                    }
-
-                    buttonPanel.add(absentBtn);
-                    buttonPanel.add(presentBtn);
-                    buttonPanel.add(lateBtn);
-
-                    Runnable updateRowColor = () -> {
-                        String currentStatus = statusMap.get(studentID);
-
-                        if ("Absent".equalsIgnoreCase(currentStatus)) {
-                            studentRow.setBackground(Color.RED);
-                            nameLabel.setForeground(Color.WHITE);
-
-                        } else if ("Present".equalsIgnoreCase(currentStatus)) {
-                            studentRow.setBackground(Color.GREEN);
-                            nameLabel.setForeground(Color.BLACK);
-
-                        } else if ("Late".equalsIgnoreCase(currentStatus)) {
-                            studentRow.setBackground(Color.ORANGE);
-                            nameLabel.setForeground(Color.BLACK);
-                        }
-
-                        studentRow.repaint();
-                    };
-
-                    absentBtn.addActionListener(e -> {
-                        updateStudentStatus(attendanceID, studentID, "Absent");
-                        statusMap.put(studentID, "Absent");
-                        updateRowColor.run();
-                    });
-
-                    presentBtn.addActionListener(e -> {
-                        updateStudentStatus(attendanceID, studentID, "Present");
-                        statusMap.put(studentID, "Present");
-                        updateRowColor.run();
-                    });
-
-                    lateBtn.addActionListener(e -> {
-                        updateStudentStatus(attendanceID, studentID, "Late");
-                        statusMap.put(studentID, "Late");
-                        updateRowColor.run();
-                    });
-
-                    studentRow.add(nameLabel, BorderLayout.WEST);
-                    studentRow.add(buttonPanel, BorderLayout.EAST);
-
-                    updateRowColor.run();
-
-                    rowMap.put(studentID, studentRow);
-                    studentListPanel.add(studentRow);
-                }
-            }
-
-            String[] filterOptions = {
-                "All",
-                "Student Name",
-                "Student ID"
-            };
-
-            JComboBox<String> filterBox = new JComboBox<>(filterOptions);
-            JTextField searchField = new JTextField(15);
-            JButton clearBtn = new JButton("Clear");
-            JButton refreshBtn = new JButton("Refresh");
-
-            JPanel searchPanel = new JPanel(new FlowLayout());
-
-            searchPanel.add(new JLabel("Filter By:"));
-            searchPanel.add(filterBox);
-            searchPanel.add(new JLabel("Search:"));
-            searchPanel.add(searchField);
-            searchPanel.add(clearBtn);
-            searchPanel.add(refreshBtn);
-
-            Runnable filterStudents = () -> {
-                String keyword = searchField.getText()
-                        .trim()
-                        .toLowerCase();
-
-                int selectedFilter = filterBox.getSelectedIndex();
-
-                for (String studentID : rowMap.keySet()) {
-                    String studentName = studentNames.getOrDefault(
-                            studentID, "Unknown Student"
-                    ).toLowerCase();
-
-                    boolean matches;
-
-                    if (keyword.isEmpty()) {
-                        matches = true;
-
-                    } else if (selectedFilter == 1) {
-                        matches = studentName.contains(keyword);
-
-                    } else if (selectedFilter == 2) {
-                        matches = studentID.toLowerCase().contains(keyword);
-
-                    } else {
-                        matches = studentName.contains(keyword)
-                                || studentID.toLowerCase().contains(keyword);
-                    }
-
-                    rowMap.get(studentID).setVisible(matches);
-                }
-
-                studentListPanel.revalidate();
-                studentListPanel.repaint();
-            };
-
-            searchField.getDocument().addDocumentListener(
-                    new javax.swing.event.DocumentListener() {
-                @Override
-                public void insertUpdate(javax.swing.event.DocumentEvent e) {
-                    filterStudents.run();
-                }
-
-                @Override
-                public void removeUpdate(javax.swing.event.DocumentEvent e) {
-                    filterStudents.run();
-                }
-
-                @Override
-                public void changedUpdate(javax.swing.event.DocumentEvent e) {
-                    filterStudents.run();
-                }
-            });
-
-            filterBox.addActionListener(e -> filterStudents.run());
-
-            clearBtn.addActionListener(e -> {
-                searchField.setText("");
-                filterBox.setSelectedIndex(0);
-                filterStudents.run();
-            });
-
-            JScrollPane scrollPane = new JScrollPane(studentListPanel);
-
-            JButton backBtn = new JButton("Back");
-            refreshBtn.addActionListener(e -> {
-                mainFrame.showMarkAttendance(attendanceID);
-            });
-
-            JPanel bottomPanel = new JPanel();
-            bottomPanel.add(backBtn);
-    
-            backBtn.addActionListener(e -> {
-                mainFrame.showPanel("AttendanceList");
-            });
-
-            JPanel topPanel = new JPanel(new BorderLayout());
-            topPanel.add(title, BorderLayout.NORTH);
-            topPanel.add(searchPanel, BorderLayout.SOUTH);
-
-            panel.add(topPanel, BorderLayout.NORTH);
-            panel.add(scrollPane, BorderLayout.CENTER);
-            panel.add(bottomPanel, BorderLayout.SOUTH);
-
         } catch (IOException ex) {
-            JOptionPane.showMessageDialog(
-                    panel,
-                    "Error: " + ex.getMessage()
-            );
+            JOptionPane.showMessageDialog(panel, "Error: " + ex.getMessage());
+            return panel;
         }
 
+        JLabel title = new JLabel("Mark Attendance");
+        title.setFont(new Font("Segoe UI", Font.BOLD, 24));
+        title.setForeground(TEXT);
+        JLabel subtitle = new JLabel("Attendance ID: " + attendanceID);
+        subtitle.setForeground(MUTED);
+
+        JPanel titleBox = new JPanel(new GridLayout(2, 1));
+        titleBox.setOpaque(false);
+        titleBox.add(title);
+        titleBox.add(subtitle);
+
+        JLabel summary = new JLabel();
+        summary.setFont(new Font("Segoe UI", Font.BOLD, 14));
+        Runnable updateSummary = () -> {
+            int present = 0, late = 0, absent = 0;
+            for (String id : studentNames.keySet()) {
+                String s = statusMap.get(id);
+                if ("Present".equalsIgnoreCase(s)) present++;
+                else if ("Late".equalsIgnoreCase(s)) late++;
+                else absent++;
+            }
+            summary.setText("Present " + present + "    Late " + late
+                    + "    Absent " + absent);
+        };
+
+        JPanel header = new JPanel(new BorderLayout());
+        header.setOpaque(false);
+        header.add(titleBox, BorderLayout.WEST);
+        header.add(summary, BorderLayout.EAST);
+
+        JComboBox<String> filterBox = new JComboBox<>(
+                new String[]{"All", "Student Name", "Student ID"});
+        JTextField searchField = new JTextField(18);
+        JButton clearBtn = new JButton("Clear");
+        JButton refreshBtn = new JButton("Refresh");
+        styleButton(clearBtn, Color.WHITE, TEXT, BORDER);
+        styleButton(refreshBtn, Color.WHITE, TEXT, BORDER);
+
+        JPanel searchPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        searchPanel.setOpaque(false);
+        searchPanel.add(new JLabel("Filter by"));
+        searchPanel.add(filterBox);
+        searchPanel.add(searchField);
+        searchPanel.add(clearBtn);
+        searchPanel.add(refreshBtn);
+
+        JPanel top = new JPanel(new BorderLayout(0, 14));
+        top.setOpaque(false);
+        top.add(header, BorderLayout.NORTH);
+        top.add(searchPanel, BorderLayout.SOUTH);
+
+        JPanel list = new JPanel();
+        list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
+        list.setBackground(Color.WHITE);
+
+        if (studentNames.isEmpty()) {
+            list.add(new JLabel("No booked students found for this class."));
+        }
+
+        String[] statuses = {"Present", "Late", "Absent"};
+        Color[] colors = {PRESENT, LATE, ABSENT};
+
+        for (String studentID : studentNames.keySet()) {
+            JPanel row = new JPanel(new BorderLayout(12, 0));
+            row.setOpaque(true);
+            row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 62));
+            row.setAlignmentX(Component.LEFT_ALIGNMENT);
+            row.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(0, 0, 2, 0, Color.WHITE),
+                    BorderFactory.createEmptyBorder(9, 16, 9, 12)));
+
+            JLabel name = new JLabel(studentNames.get(studentID));
+            name.setFont(new Font("Segoe UI", Font.BOLD, 15));
+            name.setForeground(Color.WHITE);
+            JLabel idLabel = new JLabel(studentID);
+            idLabel.setForeground(Color.WHITE);
+
+            JPanel info = new JPanel(new GridLayout(2, 1));
+            info.setOpaque(false);
+            info.add(name);
+            info.add(idLabel);
+
+            JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 4));
+            buttons.setOpaque(false);
+            JButton[] btns = new JButton[statuses.length];
+
+                        Runnable refreshRow = () -> {
+                Color rowColor = ABSENT;
+                for (int i = 0; i < statuses.length; i++) {
+                    if (statuses[i].equalsIgnoreCase(statusMap.get(studentID))) {
+                        rowColor = colors[i];
+                    }
+                }
+
+                row.setBackground(rowColor);
+                name.setForeground(TEXT);
+                idLabel.setForeground(TEXT);
+
+                for (int i = 0; i < statuses.length; i++) {
+                    boolean on = statuses[i].equalsIgnoreCase(statusMap.get(studentID));
+                    styleButton(btns[i], on ? Color.WHITE : rowColor,
+                            TEXT, Color.WHITE);
+                }
+                row.repaint();
+            };
+
+            for (int i = 0; i < statuses.length; i++) {
+                String status = statuses[i];
+                btns[i] = new JButton(status);
+                btns[i].addActionListener(e -> {
+                    updateStudentStatus(attendanceID, studentID, status);
+                    statusMap.put(studentID, status);
+                    refreshRow.run();
+                    updateSummary.run();
+                });
+                buttons.add(btns[i]);
+            }
+
+            row.add(info, BorderLayout.CENTER);
+            row.add(buttons, BorderLayout.EAST);
+            refreshRow.run();
+
+            rowMap.put(studentID, row);
+            list.add(row);
+        }
+        updateSummary.run();
+
+        JPanel wrapper = new JPanel(new BorderLayout());
+        wrapper.setBackground(Color.WHITE);
+        wrapper.add(list, BorderLayout.NORTH);
+        JScrollPane scroll = new JScrollPane(wrapper);
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
+
+        Runnable filter = () -> {
+            String key = searchField.getText().trim().toLowerCase();
+            int type = filterBox.getSelectedIndex();
+            for (String id : rowMap.keySet()) {
+                boolean byName = studentNames.get(id).toLowerCase().contains(key);
+                boolean byID = id.toLowerCase().contains(key);
+                rowMap.get(id).setVisible(
+                        type == 1 ? byName : type == 2 ? byID : byName || byID);
+            }
+            list.revalidate();
+            list.repaint();
+        };
+        searchField.getDocument().addDocumentListener(
+                new javax.swing.event.DocumentListener() {
+            @Override
+            public void insertUpdate(javax.swing.event.DocumentEvent e) { filter.run(); }
+            @Override
+            public void removeUpdate(javax.swing.event.DocumentEvent e) { filter.run(); }
+            @Override
+            public void changedUpdate(javax.swing.event.DocumentEvent e) { filter.run(); }
+        });
+        filterBox.addActionListener(e -> filter.run());
+        clearBtn.addActionListener(e -> {
+            searchField.setText("");
+            filterBox.setSelectedIndex(0);
+        });
+        refreshBtn.addActionListener(e -> mainFrame.showMarkAttendance(attendanceID));
+
+        JButton backBtn = new JButton("Back");
+        styleButton(backBtn, Color.WHITE, TEXT, BORDER);
+        backBtn.addActionListener(e -> mainFrame.showPanel("AttendanceList"));
+        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        bottom.setOpaque(false);
+        bottom.add(backBtn);
+
+        panel.add(top, BorderLayout.NORTH);
+        panel.add(scroll, BorderLayout.CENTER);
+        panel.add(bottom, BorderLayout.SOUTH);
         return panel;
+    
     }
 
     private void updateStudentStatus(

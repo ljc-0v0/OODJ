@@ -1,5 +1,5 @@
 C000001 | java | Mr Lee | 2026-11-10 | 10:10 | 20 | Cancelled | 60 | 60 | UID000004
-C000002 | java | Mr Lee | 2026-11-10 | 10:00 | 20 | Cancelled | 30 | 60 | UID000004
+C000002 | java | Mr Lee | 2026-11-10 | 10:00 | 20 | Available | 30 | 60 | UID000004
 C000003 | java | Mr Lee | 2026-11-12 | 10:00 | 20 | Cancelled | 60 | 60 | UID000004
 C000004 | java | Mr Lam | 2026-11-16 | 18:22 | 20 | Available | 110 | 60 | UID000014
 C000005 | katre | Mr Lee | 2026-11-16 | 18:53 | 20 | Available | 10 | 60 | UID000014
@@ -11,5 +11,3 @@ C000010 | Java | Ms Pang | 2026-12-08 | 12:27 | 20 | Cancelled | 60 | 60 | UID00
 C000011 | katre | Ms Lee | 2026-12-15 | 16:56 | 20 | Cancelled | 60 | 60 | UID000004
 C000012 | Yoga | Mr Tham | 2026-12-07 | 10:56 | 20 | Available | 60 | 60 | UID000004
 C000013 | Yoga | Ms Lam | 2026-12-20 | 09:19 | 20 | Cancelled | 60 | 60 | UID000004
-C000014 | katre | Mr Chee | 2026-12-21 | 00:46 | 20 | Available | 60 | 60 | UID000004
-C000015 | yoga | Ms Gan | 2026-12-08 | 09:22 | 5 | Available | 60 | 60 | UID000004

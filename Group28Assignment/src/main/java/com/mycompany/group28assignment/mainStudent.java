@@ -9,19 +9,20 @@ import javax.swing.JOptionPane;
  *
  * @author user
  */
-    public class mainStudent extends javax.swing.JFrame {
+public class mainStudent extends javax.swing.JFrame {
     private Student currentStudent;
   
     private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(mainStudent.class.getName());
 
-    public mainStudent(Student student) {
+  public mainStudent(Student student) {
     initComponents();
 
     this.currentStudent = student;
 
     Namelabel.setText("Welcome, " + student.getUserName());
 // Inside mainStudent(Student student) constructor:
-   
+    btnPaymentHistory.addActionListener(e -> openPaymentHistory());
+    // Rate instructor 按钮：打开评分页面
    btnrateinstructor.addActionListener(e -> {
         InstructorRating page = new InstructorRating(this, currentStudent.getStudentID());
         page.setLocationRelativeTo(null);
@@ -40,6 +41,7 @@ import javax.swing.JOptionPane;
         btnbookclasses = new javax.swing.JButton();
         btnmybooking = new javax.swing.JButton();
         btnLogout = new javax.swing.JButton();
+        btnPaymentHistory = new javax.swing.JButton();
         btnTopUpEwallet = new javax.swing.JButton();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
@@ -60,6 +62,9 @@ import javax.swing.JOptionPane;
         btnLogout.setText("Log out ");
         btnLogout.addActionListener(this::btnLogoutActionPerformed);
 
+        btnPaymentHistory.setText("Payment history ");
+        btnPaymentHistory.addActionListener(this::btnPaymentHistoryActionPerformed);
+
         btnTopUpEwallet.setText("TopUp Ewallet");
         btnTopUpEwallet.addActionListener(this::btnTopUpEwalletActionPerformed);
 
@@ -71,16 +76,14 @@ import javax.swing.JOptionPane;
                 .addGap(38, 38, 38)
                 .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING, false)
                     .addComponent(btnmybooking, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(btnbookclasses, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, 108, Short.MAX_VALUE))
+                    .addComponent(btnbookclasses, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                    .addComponent(btnTopUpEwallet, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 108, Short.MAX_VALUE)
                 .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
-                    .addComponent(btnrateinstructor, javax.swing.GroupLayout.DEFAULT_SIZE, 117, Short.MAX_VALUE)
-                    .addComponent(btnTopUpEwallet, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+                    .addComponent(btnPaymentHistory, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                    .addComponent(btnrateinstructor, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                    .addComponent(btnLogout, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                 .addGap(39, 39, 39))
-            .addGroup(jPanel1Layout.createSequentialGroup()
-                .addGap(147, 147, 147)
-                .addComponent(btnLogout, javax.swing.GroupLayout.PREFERRED_SIZE, 117, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
         );
         jPanel1Layout.setVerticalGroup(
             jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
@@ -90,12 +93,14 @@ import javax.swing.JOptionPane;
                     .addComponent(btnrateinstructor, javax.swing.GroupLayout.PREFERRED_SIZE, 35, javax.swing.GroupLayout.PREFERRED_SIZE)
                     .addComponent(btnbookclasses, javax.swing.GroupLayout.PREFERRED_SIZE, 35, javax.swing.GroupLayout.PREFERRED_SIZE))
                 .addGap(32, 32, 32)
-                .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addComponent(btnmybooking, javax.swing.GroupLayout.PREFERRED_SIZE, 35, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(btnPaymentHistory, javax.swing.GroupLayout.PREFERRED_SIZE, 32, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addGap(30, 30, 30)
+                .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(btnLogout, javax.swing.GroupLayout.PREFERRED_SIZE, 32, javax.swing.GroupLayout.PREFERRED_SIZE)
                     .addComponent(btnTopUpEwallet, javax.swing.GroupLayout.PREFERRED_SIZE, 35, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addGap(40, 40, 40)
-                .addComponent(btnLogout, javax.swing.GroupLayout.PREFERRED_SIZE, 32, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addContainerGap(56, Short.MAX_VALUE))
+                .addContainerGap(63, Short.MAX_VALUE))
         );
 
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
@@ -124,10 +129,10 @@ import javax.swing.JOptionPane;
 
     private void btnLogoutActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnLogoutActionPerformed
         // TODO add your handling code here:
-    int answer = JOptionPane.showConfirmDialog(this,
+int answer = JOptionPane.showConfirmDialog(this,
         "Are you sure you want to log out?", "Log Out",
         JOptionPane.YES_NO_OPTION);
-    if (answer == JOptionPane.YES_OPTION) {
+if (answer == JOptionPane.YES_OPTION) {
     dispose();
     Group28Assignment.login();
 }
@@ -175,18 +180,34 @@ import javax.swing.JOptionPane;
         page.setVisible(true);
     
     }//GEN-LAST:event_btnTopUpEwalletActionPerformed
-    private void openPaymentHistory() {
+
+    private void btnPaymentHistoryActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnPaymentHistoryActionPerformed
+        // TODO add your handling code here:
+        openPaymentHistory();
+    }//GEN-LAST:event_btnPaymentHistoryActionPerformed
+private void openPaymentHistory() {
         if (currentStudent == null) {
             JOptionPane.showMessageDialog(this, "Student information is missing.");
             return;
         }
+        Paymenthistory page = new Paymenthistory(currentStudent.getStudentID(), this);
+        page.setLocationRelativeTo(null);
+        page.setVisible(true);
         this.setVisible(false);
     }
-  
+    /**
+     * @param args the command line arguments
+     */
+    public static void main(String args[]) {
+       java.awt.EventQueue.invokeLater(() -> {
+            JOptionPane.showMessageDialog(null, "Please open this page through Student Login.");
+        });
+    }
    
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JLabel Namelabel;
     private javax.swing.JButton btnLogout;
+    private javax.swing.JButton btnPaymentHistory;
     private javax.swing.JButton btnTopUpEwallet;
     private javax.swing.JButton btnbookclasses;
     private javax.swing.JButton btnmybooking;

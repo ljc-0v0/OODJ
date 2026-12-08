@@ -196,5 +196,8 @@ public class Payment extends JFrame {
         JOptionPane.showMessageDialog(this, "Failed to save payment record.");
     }
 }
+
+    public static void main(String[] args) {
+        java.awt.EventQueue.invokeLater(() -> new Payment().setVisible(true));
+    }
 }
- 
