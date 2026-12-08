@@ -83,7 +83,7 @@ public Topupframe(String studentID) {
 
     initTopUpPage();
 }
-    private void initTopUpPage() {
+private void initTopUpPage() {
     if (txtBalance != null) {
         txtBalance.setEditable(false);
     }
@@ -139,7 +139,6 @@ private void saveBalance(double balance) {
     }
 }
     
-
 private void refreshBalanceDisplay() {
     if (txtBalance != null) {
         txtBalance.setText(String.format(Locale.US, "RM%.2f", getCurrentBalance()));
@@ -363,16 +362,16 @@ private void showReceipt() {
     @SuppressWarnings("unchecked")
    
     
-    private void btnRefreshActionPerformed(java.awt.event.ActionEvent evt) {
+private void btnRefreshActionPerformed(java.awt.event.ActionEvent evt) {
         refreshBalanceDisplay();
         loadTransactionHistory();
     }
 
-    private void btnBackActionPerformed(java.awt.event.ActionEvent evt) {
+private void btnBackActionPerformed(java.awt.event.ActionEvent evt) {
         this.dispose();
     }
     // <editor-fold defaultstate="collapsed" desc="Generated Code">                          
-    private void initComponents() {
+private void initComponents() {
 
         lblTopUp = new javax.swing.JLabel();
         jScrollPane1 = new javax.swing.JScrollPane();
@@ -471,7 +470,7 @@ private void showReceipt() {
         pack();
     }// </editor-fold>                        
 
-    private void btnTopUpEWalletActionPerformed(java.awt.event.ActionEvent evt) {                                                
+private void btnTopUpEWalletActionPerformed(java.awt.event.ActionEvent evt) {                                                
         // TODO add your handling code here:
         handleTopUpEWallet();
     }                                               
@@ -480,7 +479,7 @@ private void showReceipt() {
      * @param args the command line arguments
      */
    
-    public static void main(String args[]) {
+public static void main(String args[]) {
         try {
             for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
                 if ("Nimbus".equals(info.getName())) {
