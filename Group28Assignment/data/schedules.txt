@@ -1,5 +1,5 @@
 C000001 | java | Mr Lee | 2026-11-10 | 10:10 | 20 | Cancelled | 60 | 60 | UID000004
-C000002 | java | Mr Lee | 2026-11-10 | 10:00 | 20 | Cancelled | 30 | 60 | UID000004
+C000002 | java | Mr Lee | 2026-11-10 | 10:00 | 20 | Available | 30 | 60 | UID000004
 C000003 | java | Mr Lee | 2026-11-12 | 10:00 | 20 | Cancelled | 60 | 60 | UID000004
 C000004 | java | Mr Lam | 2026-11-16 | 18:22 | 20 | Available | 110 | 60 | UID000014
 C000005 | katre | Mr Lee | 2026-11-16 | 18:53 | 20 | Available | 10 | 60 | UID000014
