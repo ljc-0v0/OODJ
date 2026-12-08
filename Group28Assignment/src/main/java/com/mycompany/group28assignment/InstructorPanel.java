@@ -611,7 +611,7 @@ public class InstructorPanel extends JPanel {
             if (p.length == 3) {
                 return new String[]{
                     String.format("P%03d", number),
-                    "", p[0], "", p[1], p[2], "Open", ""
+                    "", p[0], "", p[1], p[2], "In Progress", ""
                 };
             }
         }
@@ -1001,7 +1001,7 @@ public class InstructorPanel extends JPanel {
         dateSpinner.setEnabled(false);
 
         JComboBox<String> statusBox = new JComboBox<>(
-                new String[]{"Open", "In Progress", "Resolved"});
+                new String[]{"In Progress", "Resolved"});
 
         if (existing != null) {
             statusBox.setSelectedItem(existing[6]);
