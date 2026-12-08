@@ -406,13 +406,16 @@ public class MainFrame extends JFrame {
         JButton stockReportBtn = new JButton("Equipment Stock Report");
 
         inventoryBtn.addActionListener(e ->
-                showPanel("View Equipment Inventory"));
+            refresh("View Equipment Inventory", () -> f.createFacilityOfficerPanel(this))
+        );
 
         problemBtn.addActionListener(e ->
-                showPanel("Facility Problem Management"));
+            refresh("Facility Problem Management", () -> new FacilityProblemManagement(this))
+        );
 
         stockReportBtn.addActionListener(e ->
-                showPanel("Equipment Stock Report"));
+            refresh("Equipment Stock Report", () -> new EquipmentInventoryStockReport(this))
+        );
 
         styleCardButton(inventoryBtn);
         styleCardButton(problemBtn);
