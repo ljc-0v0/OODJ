@@ -479,20 +479,7 @@ private void btnTopUpEWalletActionPerformed(java.awt.event.ActionEvent evt) {
      * @param args the command line arguments
      */
    
-public static void main(String args[]) {
-        try {
-            for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
-                if ("Nimbus".equals(info.getName())) {
-                    javax.swing.UIManager.setLookAndFeel(info.getClassName());
-                    break;
-                }
-            }
-        } catch (ReflectiveOperationException | javax.swing.UnsupportedLookAndFeelException ex) {
-            logger.log(java.util.logging.Level.SEVERE, null, ex);
-        }
 
-       java.awt.EventQueue.invokeLater(() -> new Topupframe("S00001").setVisible(true));
-    }
 
     // Variables declaration - do not modify                     
     private javax.swing.JButton btnBack;
