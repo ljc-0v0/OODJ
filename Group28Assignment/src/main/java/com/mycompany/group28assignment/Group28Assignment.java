@@ -107,7 +107,7 @@ public class Group28Assignment{
         switch (userRole){
             case "Manager" -> currentUser = new Manager(userID);
             case "Instructor" -> currentUser = new Instructor(userID);
-            case "AttendanceOfficer" -> currentUser = new AttendanceOfficer(userID);
+            case "Attendance Officer" -> currentUser = new AttendanceOfficer(userID);
             case "Student"-> currentUser = new Student(userID);
             case "Facility Officer" -> currentUser = new InventoryEquipmentManagement(userID);
             default -> {
