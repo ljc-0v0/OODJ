@@ -7,52 +7,53 @@ package com.mycompany.group28assignment;
 import java.awt.*;
 import java.io.*;
 import java.nio.file.Files;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
 import javax.swing.*;
 
 public class Payment extends JFrame {
 
     private static final String BALANCE_FILE = "data/databalance.txt";
-    private static final String PAYMENT_FILE = "data/datapayment.txt";
-  private final double fee;
 
+    private final double fee;
     private final String studentID;
     private final String bookingID;
+
+    private BooleanSupplier beforeCharge;
 
     private JTextField txtclass, txtinstructor, txtdatetime, txtfee;
     private JTextField txtBalancebefore, txtBalanceafter;
     private JButton btnPay;
 
     public Payment() {
-    this("S00001", "BK000", "Yoga", "Coach Ali", "2026-11-25", "10:00 AM", 30.00);
-}
-   public Payment(String studentID, String bookingID, String className,
-               String instructor, String date, String time) {
-    this(studentID, bookingID, className, instructor, date, time, 30.00);
-}
+        this("S00001", "BK000", "Yoga", "Coach Ali", "2026-11-25", "10:00 AM", 60.00);
+    }
 
-public Payment(String studentID, String bookingID, String className,
-               String instructor, String date, String time, double fee) {
-    this.studentID = studentID;
-    this.bookingID = bookingID;
-    this.fee = fee;
-    initComponents();
+    public Payment(String studentID, String bookingID, String className,
+                   String instructor, String date, String time) {
+        this(studentID, bookingID, className, instructor, date, time, 30.00);
+    }
 
-    txtclass.setText(className);
-    txtinstructor.setText(instructor);
-    txtdatetime.setText(date + " " + time);
-    txtfee.setText(String.format(Locale.US, "RM%.2f", fee));
-    refreshBalanceFields();
-}
-private Runnable onSuccess;
+    public Payment(String studentID, String bookingID, String className,
+                   String instructor, String date, String time, double fee) {
+        this.studentID = studentID;
+        this.bookingID = bookingID;
+        this.fee = fee;
+        initComponents();
 
-public void setOnSuccess(Runnable onSuccess) {
-    this.onSuccess = onSuccess;
-}
+        txtclass.setText(className);
+        txtinstructor.setText(instructor);
+        txtdatetime.setText(date + " " + time);
+        txtfee.setText(String.format(Locale.US, "RM%.2f", fee));
+        refreshBalanceFields();
+    }
+
+    public void setBeforeCharge(BooleanSupplier beforeCharge) {
+        this.beforeCharge = beforeCharge;
+    }
+
     private void initComponents() {
         setTitle("Payment");
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
@@ -83,17 +84,36 @@ public void setOnSuccess(Runnable onSuccess) {
         form.add(new JLabel("Balance (after):"));  form.add(txtBalanceafter);
         add(form, BorderLayout.CENTER);
 
-        JLabel note = new JLabel("Note: No refund after payment.", SwingConstants.CENTER);
         btnPay = new JButton("PayNow");
         btnPay.addActionListener(e -> payNow());
         JPanel bottom = new JPanel(new GridLayout(0, 1, 5, 5));
         bottom.setBorder(BorderFactory.createEmptyBorder(0, 60, 10, 60));
-        bottom.add(note);
         bottom.add(btnPay);
         add(bottom, BorderLayout.SOUTH);
 
         pack();
         setLocationRelativeTo(null);
+    }
+
+    private double getCurrentBalance() {
+        File file = new File(BALANCE_FILE);
+        if (!file.exists()) {
+            return 0.0;
+        }
+        try {
+            for (String line : Files.readAllLines(file.toPath())) {
+                if (line.isBlank()) {
+                    continue;
+                }
+                String[] parts = line.split("\\|");
+                if (parts.length >= 2 && parts[0].trim().equals(studentID)) {
+                    return Double.parseDouble(parts[1].trim());
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return 0.0;
     }
 
     private void refreshBalanceFields() {
@@ -124,35 +144,16 @@ public void setOnSuccess(Runnable onSuccess) {
             return;
         }
 
+        if (beforeCharge != null && !beforeCharge.getAsBoolean()) {
+            dispose();
+            return;
+        }
+
         saveBalance(balance - this.fee);
         recordPayment();
         refreshBalanceFields();
-        
-        if (onSuccess != null) {
-    onSuccess.run();
-}
-
         JOptionPane.showMessageDialog(this, "Payment Successful!");
         dispose();
-    }
-
-    private double getCurrentBalance() {
-        File file = new File(BALANCE_FILE);
-        if (!file.exists()) {
-            return 0.0;
-        }
-        try (BufferedReader br = new BufferedReader(new FileReader(file))) {
-            String line;
-            while ((line = br.readLine()) != null) {
-                String[] p = line.split("\\|");
-                if (p.length >= 2 && p[0].trim().equals(studentID)) {
-                    return Double.parseDouble(p[1].trim());
-                }
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-        return 0.0;
     }
 
     private void saveBalance(double balance) {
@@ -166,7 +167,9 @@ public void setOnSuccess(Runnable onSuccess) {
             boolean found = false;
             if (file.exists()) {
                 for (String line : Files.readAllLines(file.toPath())) {
-                    if (line.isBlank()) continue;
+                    if (line.isBlank()) {
+                        continue;
+                    }
                     if (line.split("\\|")[0].trim().equals(studentID)) {
                         lines.add(newLine);
                         found = true;
@@ -185,44 +188,14 @@ public void setOnSuccess(Runnable onSuccess) {
         }
     }
 
-    private String generateNextRecordID() {
-        int max = 0;
-        File file = new File(PAYMENT_FILE);
-        if (file.exists()) {
-            try (BufferedReader br = new BufferedReader(new FileReader(file))) {
-                String line;
-                while ((line = br.readLine()) != null) {
-                    String id = line.split("\\|")[0].trim();
-                    if (id.matches("T\\d+")) {
-                        max = Math.max(max, Integer.parseInt(id.substring(1)));
-                    }
-                }
-            } catch (IOException e) {
-                e.printStackTrace();
-            }
-        }
-        return String.format("T%03d", max + 1);
+   private void recordPayment() {
+    try {
+        PaymentUtil.record(studentID, -fee, "Payment (" + bookingID + ")");
+    } catch (IOException e) {
+        e.printStackTrace();
+        JOptionPane.showMessageDialog(this, "Failed to save payment record.");
     }
-
-    private void recordPayment() {
-        try {
-            File file = new File(PAYMENT_FILE);
-            if (file.getParentFile() != null && !file.getParentFile().exists()) {
-                file.getParentFile().mkdirs();
-            }
-            String now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
-            String line = String.format(Locale.US, "%s|%s|%s|-RM%.2f|Payment %s (%s)",
-                    generateNextRecordID(), studentID, now, fee,
-                    txtclass.getText().trim(), bookingID);
-            try (BufferedWriter bw = new BufferedWriter(new FileWriter(file, true))) {
-                bw.write(line);
-                bw.newLine();
-            }
-        } catch (IOException e) {
-            e.printStackTrace();
-            JOptionPane.showMessageDialog(this, "Failed to save payment record.");
-        }
-    }
+}
 
     public static void main(String[] args) {
         java.awt.EventQueue.invokeLater(() -> new Payment().setVisible(true));
