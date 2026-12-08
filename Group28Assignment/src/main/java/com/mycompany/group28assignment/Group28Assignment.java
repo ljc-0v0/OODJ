@@ -109,6 +109,7 @@ public class Group28Assignment{
             case "Instructor" -> currentUser = new Instructor(userID);
             case "Attendance Officer" -> currentUser = new AttendanceOfficer(userID);
             case "Student"-> currentUser = new Student(userID);
+            case "Admin" -> currentUser = new Administrator(userID);
             case "Facility Officer" -> currentUser = new InventoryEquipmentManagement(userID);
             default -> {
                 JOptionPane.showMessageDialog(null,
@@ -117,15 +118,8 @@ public class Group28Assignment{
                 return;
             }
         }
-  SwingUtilities.invokeLater(() -> {
-    if (currentUser instanceof Student student) {
-        mainStudent studentDashboard = new mainStudent(student);
-        studentDashboard.setLocationRelativeTo(null);
-        studentDashboard.setVisible(true);
-    } else {
-        new MainFrame(currentUser).setVisible(true);
-    }
-});      
+        SwingUtilities.invokeLater(() -> {new MainFrame(currentUser).setVisible(true);});
+
 
     } catch(Exception ex){
         JOptionPane.showMessageDialog(null, "Error: " + ex.getMessage());
