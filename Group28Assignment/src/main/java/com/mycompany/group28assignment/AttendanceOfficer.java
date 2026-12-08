@@ -773,13 +773,13 @@ public class AttendanceOfficer extends User {
                     Runnable updateRowColor = () -> {
                         String currentStatus = statusMap.get(studentID);
                         if ("Absent".equalsIgnoreCase(currentStatus)) {
-                            studentRow.setBackground(Color.RED);
-                            nameLabel.setForeground(Color.WHITE);
+                            studentRow.setBackground(new Color(239, 154, 154));
+                            nameLabel.setForeground(Color.BLACK);
                         } else if ("Present".equalsIgnoreCase(currentStatus)) {
-                            studentRow.setBackground(Color.GREEN);
+                            studentRow.setBackground(new Color(165, 214, 167));
                             nameLabel.setForeground(Color.BLACK);
                         } else if ("Late".equalsIgnoreCase(currentStatus)) {
-                            studentRow.setBackground(Color.ORANGE);
+                            studentRow.setBackground(new Color(240, 208, 110));
                             nameLabel.setForeground(Color.BLACK);
                         }
                         studentRow.repaint();
@@ -1044,6 +1044,35 @@ public class AttendanceOfficer extends User {
 
         JTable table = new JTable(model);
         styleTable(table);
+        table.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable t, Object v,
+                    boolean sel, boolean foc, int row, int col) {
+                super.getTableCellRendererComponent(t, v, sel, foc, row, col);
+                setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER_CLR),
+                        BorderFactory.createEmptyBorder(0, 12, 0, 12)));
+                if (!sel && v != null) {
+                    String colName = t.getColumnName(col);
+                    Color bg = null;
+                    if ("Absent".equals(colName)) {
+                        bg = new Color(239, 154, 154);
+                    } else if ("Present".equals(colName)) {
+                        bg = new Color(165, 214, 167);
+                    } else if ("Late".equals(colName)) {
+                        bg = new Color(240, 208, 110);
+                    }
+                    if (bg != null) {
+                        setBackground(bg);
+                        setForeground(Color.BLACK);
+                    } else {
+                        setBackground(Color.WHITE);
+                        setForeground(TEXT_MAIN);
+                    }
+                }
+                return this;
+            }
+        });
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
         TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
@@ -1239,6 +1268,34 @@ public class AttendanceOfficer extends User {
                     }
                     JTable detailTable = new JTable(detailModel);
                     styleTable(detailTable);
+                    int statusColIndex = detailTable.getColumnModel().getColumnIndex("Status");
+                    detailTable.getColumnModel().getColumn(statusColIndex).setCellRenderer(new DefaultTableCellRenderer() {
+                        @Override
+                        public Component getTableCellRendererComponent(JTable t, Object v,
+                                boolean sel, boolean foc, int row, int col) {
+                            super.getTableCellRendererComponent(t, v, sel, foc, row, col);
+                            setBorder(BorderFactory.createCompoundBorder(
+                                    BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER_CLR),
+                                    BorderFactory.createEmptyBorder(0, 12, 0, 12)));
+                            if (!sel && v != null) {
+                                String s = v.toString();
+                                if ("Absent".equalsIgnoreCase(s)) {
+                                    setBackground(new Color(239, 154, 154));
+                                    setForeground(Color.BLACK);
+                                } else if ("Present".equalsIgnoreCase(s)) {
+                                    setBackground(new Color(165, 214, 167));
+                                    setForeground(Color.BLACK);
+                                } else if ("Late".equalsIgnoreCase(s)) {
+                                    setBackground(new Color(240, 208, 110));
+                                    setForeground(Color.BLACK);
+                                } else {
+                                    setBackground(Color.WHITE);
+                                    setForeground(TEXT_MAIN);
+                                }
+                            }
+                            return this;
+                        }
+                    });
                     JScrollPane detailScroll = new JScrollPane(detailTable);
                     detailScroll.setPreferredSize(new Dimension(500, 250));
                     JOptionPane.showMessageDialog(null, detailScroll,
@@ -1301,6 +1358,35 @@ public class AttendanceOfficer extends User {
 
         JTable table = new JTable(model);
         styleTable(table);
+        table.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable t, Object v,
+                    boolean sel, boolean foc, int row, int col) {
+                super.getTableCellRendererComponent(t, v, sel, foc, row, col);
+                setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER_CLR),
+                        BorderFactory.createEmptyBorder(0, 12, 0, 12)));
+                if (!sel && v != null) {
+                    String colName = t.getColumnName(col);
+                    Color bg = null;
+                    if ("Absent".equals(colName)) {
+                        bg = new Color(239, 154, 154);
+                    } else if ("Present".equals(colName)) {
+                        bg = new Color(165, 214, 167);
+                    } else if ("Late".equals(colName)) {
+                        bg = new Color(240, 208, 110);
+                    }
+                    if (bg != null) {
+                        setBackground(bg);
+                        setForeground(Color.BLACK);
+                    } else {
+                        setBackground(Color.WHITE);
+                        setForeground(TEXT_MAIN);
+                    }
+                }
+                return this;
+            }
+        });
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
         JScrollPane scrollPane = scroll(table);
@@ -1519,6 +1605,34 @@ public class AttendanceOfficer extends User {
                     }
                     JTable detailTable = new JTable(detailModel);
                     styleTable(detailTable);
+                    int statusColIndex = detailTable.getColumnModel().getColumnIndex("Status");
+                    detailTable.getColumnModel().getColumn(statusColIndex).setCellRenderer(new DefaultTableCellRenderer() {
+                        @Override
+                        public Component getTableCellRendererComponent(JTable t, Object v,
+                                boolean sel, boolean foc, int row, int col) {
+                            super.getTableCellRendererComponent(t, v, sel, foc, row, col);
+                            setBorder(BorderFactory.createCompoundBorder(
+                                    BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER_CLR),
+                                    BorderFactory.createEmptyBorder(0, 12, 0, 12)));
+                            if (!sel && v != null) {
+                                String s = v.toString();
+                                if ("Absent".equalsIgnoreCase(s)) {
+                                    setBackground(new Color(239, 154, 154));
+                                    setForeground(Color.BLACK);
+                                } else if ("Present".equalsIgnoreCase(s)) {
+                                    setBackground(new Color(165, 214, 167));
+                                    setForeground(Color.BLACK);
+                                } else if ("Late".equalsIgnoreCase(s)) {
+                                    setBackground(new Color(240, 208, 110));
+                                    setForeground(Color.BLACK);
+                                } else {
+                                    setBackground(Color.WHITE);
+                                    setForeground(TEXT_MAIN);
+                                }
+                            }
+                            return this;
+                        }
+                    });
                     JScrollPane detailScroll = new JScrollPane(detailTable);
                     detailScroll.setPreferredSize(new Dimension(450, 250));
                     JOptionPane.showMessageDialog(null, detailScroll,
