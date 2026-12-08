@@ -1,2 +1,7 @@
-P001 | room 2 | ac not working | 2026-11-05 | Open
-P002 | Training Room 1 | Broken punching bag | 2026-11-06 | Open
+P001 | E005 | Gloves | C1-2 | fdvd | 2026-11-23 | Resolved | string3
+P002 | E006 | Mask | B1-2 | dsc | 2026-11-20 | Resolved | string3
+P003 | E006 | Mask | B1-2 | ds | 2026-11-23 | Resolved | string3
+P004 | E005 | Gloves | C1-2 | bhf | 2026-12-08 | In Progress | string3
+P005 | E002 | Mask | B1-1 | knn, | 2026-12-06 | In Progress | string3
+P006 | E020 | Training Staff | A1-1 | jfjhgh | 2026-11-23 | In Progress | string3
+P007 | E004 | Punching Bags | D1-1 | dcs | 2026-11-23 | Resolved | string3
