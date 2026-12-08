@@ -392,7 +392,7 @@ public class AttendanceOfficer extends User{
                 }
             }
 
-            attendanceRows.sort((a, b) -> {
+            attendanceRows.sort((b, a) -> {
                 String first = a[4].toString() + " " + a[5].toString();
                 String second = b[4].toString() + " " + b[5].toString();
 
