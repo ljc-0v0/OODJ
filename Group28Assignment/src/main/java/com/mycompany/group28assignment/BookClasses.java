@@ -467,8 +467,7 @@ System.out.println("Booked by student: " + bookedByStudent);
         paymentOpen = true;
         String formattedFee = String.format(java.util.Locale.US, "%.2f", fee);
         Payment payment = new Payment(studentID, classID, className, instructor, date, time, fee);
-        payment.setOnSuccess(() -> saveBooking(classID, className, instructor, date, time, formattedFee));
-        payment.addWindowListener(new java.awt.event.WindowAdapter() {
+        payment.setBeforeCharge(() -> saveBooking(classID, className, instructor, date, time, formattedFee));        payment.addWindowListener(new java.awt.event.WindowAdapter() {
             @Override
             public void windowClosed(java.awt.event.WindowEvent e) {
                 paymentOpen = false;
@@ -551,33 +550,65 @@ System.out.println("Booked by student: " + bookedByStudent);
         }
     }
 
-    private void saveBooking(String classID, String className, String instructor,
-                             String date, String time, String fee) {
-        if (findConflict(classID, date, time) != null) {
-            loadClasses();
-            return;
-        }
-        try {
-            Files.createDirectories(Paths.get("data"));
-            String bookingID = generateNextBookingID();
-            String record = String.join(" | ", bookingID, studentID, classID, "Booked");
-
-            String prefix = "";
-            if (Files.exists(bookingFile) && Files.size(bookingFile) > 0) {
-                String content = Files.readString(bookingFile, StandardCharsets.UTF_8);
-                if (!content.endsWith("\n")) {
-                    prefix = System.lineSeparator();
-                }
+    // 查这个课程现在还剩几个名额
+private int remainingSlots(String classID) {
+    try {
+        for (String line : Files.readAllLines(classFile, StandardCharsets.UTF_8)) {
+            if (line.isBlank()) continue;
+            String[] s = line.split("\\s*\\|\\s*", -1);
+            if (s.length >= 6 && s[0].trim().equalsIgnoreCase(classID)) {
+                int total = Integer.parseInt(s[5].trim());
+                int booked = getBookedCounts().getOrDefault(classID.toUpperCase(), 0);
+                return total - booked;
             }
-
-            Files.writeString(bookingFile, prefix + record + System.lineSeparator(),
-                    StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Failed to save booking: " + ex.getMessage());
         }
+    } catch (Exception ignored) {
+    }
+    return 0;
+}
+
+/// 返回 true = 预约成功；false = 预约失败（这时不会扣钱）
+private boolean saveBooking(String classID, String className, String instructor,
+                            String date, String time, String fee) {
+    // 检查1：时间冲突 / 重复预约
+    String conflict = findConflict(classID, date, time);
+    if (conflict != null) {
+        JOptionPane.showMessageDialog(this, conflict);
         loadClasses();
+        return false;
     }
 
+    // 检查2：名额是否已满
+    if (remainingSlots(classID) <= 0) {
+        JOptionPane.showMessageDialog(this, "Sorry, this class has just been fully booked.");
+        loadClasses();
+        return false;
+    }
+
+    // 保存预约（自动清理空行，保证每条记录紧凑排列）
+    try {
+        Files.createDirectories(Paths.get("data"));
+        String bookingID = generateNextBookingID();
+        String record = String.join(" | ", bookingID, studentID, classID, "Booked");
+
+        List<String> lines = new ArrayList<>();
+        if (Files.exists(bookingFile) && Files.size(bookingFile) > 0) {
+            for (String line : Files.readAllLines(bookingFile, StandardCharsets.UTF_8)) {
+                if (!line.isBlank()) {
+                    lines.add(line);
+                }
+            }
+        }
+        lines.add(record);
+        Files.write(bookingFile, lines, StandardCharsets.UTF_8);
+    } catch (Exception ex) {
+        JOptionPane.showMessageDialog(this, "Failed to save booking: " + ex.getMessage());
+        return false;
+    }
+
+    loadClasses();
+    return true;
+}
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">
     
