@@ -550,9 +550,9 @@ public class AttendanceOfficer extends User{
     private static final Color BORDER = new Color(222, 227, 234);
     private static final Color TEXT = new Color(30, 41, 59);
     private static final Color MUTED = new Color(100, 116, 139);
-    private static final Color ABSENT = new Color(239, 154, 154);  // 浅红
-    private static final Color PRESENT = new Color(165, 214, 167); // 浅绿
-    private static final Color LATE = new Color(240, 208, 110);    // 柔和黄
+    private static final Color ABSENT = new Color(239, 154, 154);  
+    private static final Color PRESENT = new Color(165, 214, 167); 
+    private static final Color LATE = new Color(240, 208, 110);    
 
     private void styleButton(AbstractButton b, Color bg, Color fg, Color line) {
         b.setUI(new javax.swing.plaf.basic.BasicButtonUI());
@@ -640,7 +640,6 @@ public class AttendanceOfficer extends User{
             return panel;
         }
 
-        // ===== 标题 + 统计 =====
         JLabel title = new JLabel("Mark Attendance");
         title.setFont(new Font("Segoe UI", Font.BOLD, 24));
         title.setForeground(TEXT);
@@ -671,7 +670,6 @@ public class AttendanceOfficer extends User{
         header.add(titleBox, BorderLayout.WEST);
         header.add(summary, BorderLayout.EAST);
 
-        // ===== 搜索栏 =====
         JComboBox<String> filterBox = new JComboBox<>(
                 new String[]{"All", "Student Name", "Student ID"});
         JTextField searchField = new JTextField(18);
@@ -693,7 +691,6 @@ public class AttendanceOfficer extends User{
         top.add(header, BorderLayout.NORTH);
         top.add(searchPanel, BorderLayout.SOUTH);
 
-        // ===== 学生列表 =====
         JPanel list = new JPanel();
         list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
         list.setBackground(Color.WHITE);
@@ -729,7 +726,6 @@ public class AttendanceOfficer extends User{
             buttons.setOpaque(false);
             JButton[] btns = new JButton[statuses.length];
 
-            // 整行变色,选中的按钮显示白底
                         Runnable refreshRow = () -> {
                 Color rowColor = ABSENT;
                 for (int i = 0; i < statuses.length; i++) {
@@ -742,7 +738,6 @@ public class AttendanceOfficer extends User{
                 name.setForeground(TEXT);
                 idLabel.setForeground(TEXT);
 
-                // 选中的按钮是白底,其他按钮跟行同色
                 for (int i = 0; i < statuses.length; i++) {
                     boolean on = statuses[i].equalsIgnoreCase(statusMap.get(studentID));
                     styleButton(btns[i], on ? Color.WHITE : rowColor,
@@ -778,7 +773,6 @@ public class AttendanceOfficer extends User{
         JScrollPane scroll = new JScrollPane(wrapper);
         scroll.getVerticalScrollBar().setUnitIncrement(16);
 
-        // ===== 搜索功能 =====
         Runnable filter = () -> {
             String key = searchField.getText().trim().toLowerCase();
             int type = filterBox.getSelectedIndex();
@@ -807,7 +801,6 @@ public class AttendanceOfficer extends User{
         });
         refreshBtn.addActionListener(e -> mainFrame.showMarkAttendance(attendanceID));
 
-        // ===== 底部 =====
         JButton backBtn = new JButton("Back");
         styleButton(backBtn, Color.WHITE, TEXT, BORDER);
         backBtn.addActionListener(e -> mainFrame.showPanel("AttendanceList"));
