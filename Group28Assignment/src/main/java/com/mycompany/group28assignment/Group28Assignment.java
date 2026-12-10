@@ -116,6 +116,10 @@ public class Group28Assignment{
                 return;
             }
         }
+        if (currentUser instanceof Student student){
+            mainStudent dashboard = new mainStudent(student);
+            dashboard.setVisible(true);
+        }
     } catch (Exception ex) {
         ex.printStackTrace();
         JOptionPane.showMessageDialog(null, "Error: " + ex.getMessage());
