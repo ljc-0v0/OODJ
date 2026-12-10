@@ -190,10 +190,10 @@ private void openPaymentHistory() {
             JOptionPane.showMessageDialog(this, "Student information is missing.");
             return;
         }
-        Paymenthistory page = new Paymenthistory(currentStudent.getStudentID(), this);
-        page.setLocationRelativeTo(null);
-        page.setVisible(true);
-        this.setVisible(false);
+//        Paymenthistory page = new Paymenthistory(currentStudent.getStudentID(), this);
+//        page.setLocationRelativeTo(null);
+//        page.setVisible(true);
+//        this.setVisible(false);
     }
     /**
      * @param args the command line arguments
