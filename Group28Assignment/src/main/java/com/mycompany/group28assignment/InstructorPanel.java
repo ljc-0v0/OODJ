@@ -56,7 +56,8 @@ public class InstructorPanel extends JPanel {
     };
 
     private final String[] ratingColumns = {
-        "Rating ID", "Student", "Class", "Rating", "Comment"
+        "Rating ID", "Student", "Instructor",
+        "Class", "Rating", "Comment"
     };
 
     private final String creatorName;
@@ -125,27 +126,22 @@ public class InstructorPanel extends JPanel {
         String now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
         for (int i = 0; i < bookings.size(); i++) {
             String[] p = bookings.get(i).split("\\s*\\|\\s*", -1);
-            if (p.length < 4 || !classId.equalsIgnoreCase(p[2].trim())) continue;
-            int statusIndex = p.length - 1;
-            if (!"Booked".equalsIgnoreCase(p[statusIndex].trim())) continue;
-            java.math.BigDecimal refund = fee;
-            if (p.length == 9) refund = money(p[7]);
-            else if (p.length != 4) throw new IOException("Booked record has no confirmed fee: " + p[0]);
+            if (p.length < 4 || !classId.equalsIgnoreCase(p[2]) || !"Booked".equalsIgnoreCase(p[3])) continue;
             String uid = p[1].trim();
             if (uid.isEmpty()) throw new IOException("Booking has no student ID.");
-            p[statusIndex] = "Cancelled";
+            p[3] = "Cancelled";
             bookings.set(i, String.join(" | ", p));
             boolean found = false;
             for (int j = 0; j < balances.size(); j++) {
                 String[] w = balances.get(j).split("\\|", -1);
                 if (!uid.equalsIgnoreCase(w[0].trim())) continue;
                 if (found || w.length < 2) throw new IOException("Invalid wallet for " + uid);
-                balances.set(j, uid + "|" + money(w[1]).add(refund).toPlainString());
+                balances.set(j, uid + "|" + money(w[1]).add(fee).toPlainString());
                 found = true;
             }
-            if (!found) balances.add(uid + "|" + refund.toPlainString());
+            if (!found) balances.add(uid + "|" + fee.toPlainString());
             payments.add(String.format(Locale.US, "T%07d|%s|%s|+RM%s|Refund (%s)",
-                    ++lastId, uid, now, refund.toPlainString(), classId));
+                    ++lastId, uid, now, fee.toPlainString(), classId));
             count++;
         }
         Map<Path, List<String>> changes = new LinkedHashMap<>();
@@ -451,58 +447,14 @@ public class InstructorPanel extends JPanel {
             f.setBorder(BorderFactory.createCompoundBorder(
                     BorderFactory.createLineBorder(BORDER),
                     BorderFactory.createEmptyBorder(8, 12, 8, 12)));
-        } else if (c instanceof JComboBox) {
-            c.setBackground(Color.WHITE);
         } else if (c instanceof JLabel) {
             c.setForeground(MUTED);
         } else if (c instanceof JPanel) {
             c.setBackground(Color.WHITE);
         }
-        if (c instanceof JPanel || c instanceof JSpinner || c instanceof JSpinner.DefaultEditor) {
+        if (c instanceof JPanel || c instanceof JSpinner) {
             for (Component child : ((Container) c).getComponents()) styleForm(child);
         }
-    }
-
-    private int showStyledForm(JPanel form, String title, Object[] options) {
-        JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(this), title,
-                Dialog.ModalityType.APPLICATION_MODAL);
-        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-        JPanel content = new JPanel(new BorderLayout(0, 16));
-        content.setBackground(BG_PAGE);
-        content.setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
-        JPanel card = new JPanel(new BorderLayout(0, 16));
-        card.setBackground(Color.WHITE);
-        card.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(BORDER, 1, true),
-                BorderFactory.createEmptyBorder(20, 22, 20, 22)));
-        JLabel heading = new JLabel(title);
-        heading.setFont(new Font("Segoe UI", Font.BOLD, 22));
-        heading.setForeground(TEXT);
-        card.add(heading, BorderLayout.NORTH);
-        card.add(form, BorderLayout.CENTER);
-        content.add(card, BorderLayout.CENTER);
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
-        buttons.setOpaque(false);
-        int[] result = {-1};
-        for (int i = options.length - 1; i >= 0; i--) {
-            final int index = i;
-            JButton button = new JButton(options[i].toString());
-            styleButton(button);
-            if ("Cancel".equals(options[i])) {
-                button.setBackground(Color.WHITE);
-                button.setForeground(TEXT);
-                button.setBorderPainted(true);
-                button.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(BORDER),
-                        BorderFactory.createEmptyBorder(9, 16, 9, 16)));
-            } else if ("Delete".equals(options[i])) button.setBackground(new Color(220, 38, 38));
-            button.addActionListener(e -> { result[0] = index; dialog.dispose(); });
-            buttons.add(button);
-        }
-        content.add(buttons, BorderLayout.SOUTH);
-        dialog.setContentPane(content);
-        dialog.pack();
-        dialog.setLocationRelativeTo(this);
-        dialog.setVisible(true);
-        return result[0];
     }
 
     private Path currentFile() {
@@ -659,14 +611,26 @@ public class InstructorPanel extends JPanel {
             if (p.length == 3) {
                 return new String[]{
                     String.format("P%03d", number),
-                    "", p[0], "", p[1], p[2], "In Progress", ""
+                    "", p[0], "", p[1], p[2], "Open", ""
                 };
             }
         }
 
-        if (section == 2 && p.length == 6 && !creatorUID.isBlank()
-                && creatorUID.equals(p[3].trim())) {
-            return Arrays.copyOf(p, 6);
+        if (section == 2) {
+            if (p.length == 6) {
+                return Arrays.copyOf(p, 6);
+            }
+
+            String[] result = new String[6];
+            Arrays.fill(result, "");
+            result[0] = String.format("R%03d", number);
+
+            int limit = Math.min(p.length, 5);
+            for (int i = 0; i < limit; i++) {
+                result[i + 1] = p[i];
+            }
+
+            return result;
         }
 
         return null;
@@ -682,20 +646,6 @@ public class InstructorPanel extends JPanel {
                 if (p.length >= 2) names.put(p[0].trim(), p[1].trim());
             }
         } catch (IOException ex) { showError("Cannot load user names: " + ex.getMessage()); }
-        Map<String, String> bookingClasses = new HashMap<>();
-        Map<String, String> classNames = new HashMap<>();
-        if (section == 2) {
-            try {
-                for (String line : readOptional(dataDir.resolve("bookings.txt"))) {
-                    String[] p = line.split("\\|", -1);
-                    if (p.length >= 3) bookingClasses.put(p[0].trim(), classKey(p[2]));
-                }
-                for (String line : readOptional(schedules)) {
-                    String[] p = line.split("\\|", -1);
-                    if (p.length >= 2) classNames.put(classKey(p[0]), p[1].trim());
-                }
-            } catch (IOException ex) { showError("Cannot load class names: " + ex.getMessage()); }
-        }
         for (String[] record : records) {
             String[] display = record.clone();
 
@@ -707,19 +657,11 @@ public class InstructorPanel extends JPanel {
                 display[7] = names.getOrDefault(record[7], record[7]);
             }
 
-            if (section == 2) {
-                display = new String[]{record[0], names.getOrDefault(record[1], "Unknown student"),
-                    classNames.getOrDefault(bookingClasses.get(record[2]), "Unknown class"), record[4], record[5]};
-            }
             model.addRow(display);
         }
 
         sorter.setSortKeys(Collections.singletonList(new RowSorter.SortKey(0, SortOrder.DESCENDING)));
         filter();
-    }
-
-    private String classKey(String id) {
-        return id.trim().toUpperCase(Locale.ROOT).replaceFirst("^C0+(?=\\d)", "C");
     }
 
     private String formatDate(String value) {
@@ -907,7 +849,7 @@ public class InstructorPanel extends JPanel {
                 inputs[i] = createTimeSpinner(value);
 
             } else if (i == 9) {
-                JTextField creator = new JTextField(creatorName, 20);
+                JTextField creator = new JTextField(creatorUID, 20);
                 creator.setEditable(false);
                 inputs[i] = creator;
 
@@ -939,10 +881,13 @@ public class InstructorPanel extends JPanel {
                 : new Object[]{"Save", "Delete", "Cancel"};
 
         while (true) {
-            int answer = showStyledForm(form,
+            int answer = JOptionPane.showOptionDialog(
+                    this, form,
                     existing == null
                             ? "Add New Class" : "Update Class",
-                    options);
+                    JOptionPane.DEFAULT_OPTION,
+                    JOptionPane.PLAIN_MESSAGE,
+                    null, options, options[0]);
 
             if (answer < 0 || answer == options.length - 1) {
                 return null;
@@ -1022,8 +967,8 @@ public class InstructorPanel extends JPanel {
     }
 
     private String[] showProblemForm(String[] existing) {
-        if (creatorUID.isBlank()) {
-            showError("Instructor UID not found or username is not unique in users.txt.");
+        if (creatorName.isBlank()) {
+            showError("Current login username is unavailable. Please reconnect login to MainFrame.");
             return null;
         }
         List<Equipment> equipment;
@@ -1056,7 +1001,7 @@ public class InstructorPanel extends JPanel {
         dateSpinner.setEnabled(false);
 
         JComboBox<String> statusBox = new JComboBox<>(
-                new String[]{"In Progress", "Resolved"});
+                new String[]{"Open", "In Progress", "Resolved"});
 
         if (existing != null) {
             statusBox.setSelectedItem(existing[6]);
@@ -1128,11 +1073,14 @@ public class InstructorPanel extends JPanel {
                 : new Object[]{"Save", "Delete", "Cancel"};
 
         while (true) {
-            int answer = showStyledForm(completeForm,
+            int answer = JOptionPane.showOptionDialog(
+                    this, completeForm,
                     existing == null
                             ? "Add Facility Problem"
                             : "Update Facility Problem",
-                    options);
+                    JOptionPane.DEFAULT_OPTION,
+                    JOptionPane.PLAIN_MESSAGE,
+                    null, options, options[0]);
 
             if (answer < 0 || answer == options.length - 1) {
                 return null;
@@ -1170,7 +1118,7 @@ public class InstructorPanel extends JPanel {
                     description,
                     dateValue,
                     status,
-                    creatorUID
+                    existing == null ? creatorName : existing[7]
                 };
 
             } catch (Exception ex) {
@@ -1269,8 +1217,10 @@ public class InstructorPanel extends JPanel {
         int ownerIndex = section == 0 ? 9 : 7;
         if (section == 2 || record.length <= ownerIndex) return false;
         String owner = record[ownerIndex] == null ? "" : record[ownerIndex].trim();
-        boolean ownerMatches = !creatorUID.isBlank() && (owner.equalsIgnoreCase(creatorUID)
-                || (!creatorName.isBlank() && owner.equalsIgnoreCase(creatorName)));
+        boolean ownerMatches = section == 0
+                ? (!creatorUID.isBlank() && owner.equalsIgnoreCase(creatorUID))
+                    || (!creatorName.isBlank() && owner.equalsIgnoreCase(creatorName))
+                : !creatorName.isBlank() && owner.equalsIgnoreCase(creatorName);
         if (owner.isBlank() || !ownerMatches) {
             showError("Only the creator of this record can modify it.");
             return false;
@@ -1342,7 +1292,7 @@ public class InstructorPanel extends JPanel {
         for (int i = 0; i < ratingColumns.length; i++) {
             details.append(ratingColumns[i])
                     .append(": ")
-                    .append(model.getValueAt(index, i))
+                    .append(record[i])
                     .append("\n");
         }
 

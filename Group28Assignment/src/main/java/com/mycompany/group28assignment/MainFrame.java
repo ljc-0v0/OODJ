@@ -442,62 +442,29 @@ public class MainFrame extends JFrame {
 
     // ---- Instructor Dashboard ----
     private JPanel instructorPanel(Instructor i) {
-        JPanel outer = new JPanel(new BorderLayout(0, 20));
-        outer.setBackground(BG_PAGE);
-        outer.setBorder(BorderFactory.createEmptyBorder(30, 40, 30, 40));
+        JPanel panel = new JPanel(new GridLayout(0, 1, 8, 8));
 
-        // ---- Header ----
-        JLabel title = new JLabel("Instructor Dashboard");
-        title.setFont(new Font("Segoe UI", Font.BOLD, 26));
-        title.setForeground(TEXT_MAIN);
-
-        JLabel subtitle = new JLabel("Welcome, " + i.getUserName());
-        subtitle.setFont(new Font("Segoe UI", Font.PLAIN, 14));
-        subtitle.setForeground(TEXT_MUTED);
-
-        JPanel titleBlock = new JPanel();
-        titleBlock.setOpaque(false);
-        titleBlock.setLayout(new BoxLayout(titleBlock, BoxLayout.Y_AXIS));
-        title.setAlignmentX(Component.LEFT_ALIGNMENT);
-        subtitle.setAlignmentX(Component.LEFT_ALIGNMENT);
-        titleBlock.add(title);
-        titleBlock.add(Box.createVerticalStrut(4));
-        titleBlock.add(subtitle);
-
-        JPanel header = new JPanel(new BorderLayout());
-        header.setOpaque(false);
-        header.setBorder(BorderFactory.createEmptyBorder(0, 0, 20, 0));
-        header.add(titleBlock, BorderLayout.WEST);
-
-        // ---- Card grid ----
-        JPanel grid = new JPanel(new GridLayout(0, 3, 20, 20));
-        grid.setOpaque(false);
+        JLabel title = new JLabel(
+                "Instructor Dashboard",
+                SwingConstants.CENTER
+        );
+        title.setFont(new Font("Arial", Font.BOLD, 24));
 
         JButton scheduleBtn = new JButton("Manage Schedule");
         JButton facilityBtn = new JButton("Manage Facility Problems");
         JButton ratingBtn = new JButton("View Ratings");
-        scheduleBtn.addActionListener(e -> refresh("Schedule", () -> i.createSchedulePanel(this)));
-        facilityBtn.addActionListener(e -> refresh("Facility Problems", () -> i.createFacilityProblemPanel(this)));
-        ratingBtn.addActionListener(e -> refresh("Ratings", () -> i.createRatingPanel(this)));
-        for (JButton button : new JButton[]{scheduleBtn, facilityBtn, ratingBtn}) {
-            styleCardButton(button);
-            grid.add(button);
-        }
 
-        // ---- Logout ----
-        JButton logout = logoutBtn();
-        styleLogoutButton(logout);
+        scheduleBtn.addActionListener(e -> showPanel("Schedule"));
+        facilityBtn.addActionListener(e -> showPanel("Facility Problems"));
+        ratingBtn.addActionListener(e -> showPanel("Ratings"));
 
-        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
-        bottom.setOpaque(false);
-        bottom.setBorder(BorderFactory.createEmptyBorder(20, 0, 0, 0));
-        bottom.add(logout);
+        panel.add(title);
+        panel.add(scheduleBtn);
+        panel.add(facilityBtn);
+        panel.add(ratingBtn);
+        panel.add(logoutBtn());
 
-        outer.add(header, BorderLayout.NORTH);
-        outer.add(grid, BorderLayout.CENTER);
-        outer.add(bottom, BorderLayout.SOUTH);
-
-        return outer;
+        return panel;
     }
 
     // ---- Logout ----

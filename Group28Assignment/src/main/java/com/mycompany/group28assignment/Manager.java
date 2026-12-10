@@ -150,7 +150,6 @@ public class Manager extends User {
         t.setSelectionBackground(SOFT_BLUE);
         t.setSelectionForeground(TEXT_MAIN);
         t.setGridColor(BORDER_CLR);
-        t.getTableHeader().setReorderingAllowed(false);
 
         JTableHeader h = t.getTableHeader();
         h.setFont(FONT_BOLD);
