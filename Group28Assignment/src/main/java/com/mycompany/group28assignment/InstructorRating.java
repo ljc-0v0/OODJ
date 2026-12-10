@@ -1,11 +1,6 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JFrame.java to edit this template
- */
 package com.mycompany.group28assignment;
 
-import java.awt.Color;
-import java.awt.Component;
+import java.awt.*;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -23,22 +18,35 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import javax.swing.ButtonGroup;
-import javax.swing.JFrame;
-import javax.swing.JOptionPane;
-import javax.swing.JRadioButton;
-import javax.swing.JTable;
-import javax.swing.ListSelectionModel;
+import javax.swing.*;
+import javax.swing.border.AbstractBorder;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.JTableHeader;
 
 public class InstructorRating extends javax.swing.JFrame {
+
+    // ===================== MODERN UI CONSTANTS (same as Manager) =====================
+    private static final Color BG_PAGE = new Color(245, 247, 250);
+    private static final Color CARD_BG = Color.WHITE;
+    private static final Color BORDER_CLR = new Color(226, 232, 240);
+    private static final Color TEXT_MAIN = new Color(30, 41, 59);
+    private static final Color TEXT_MUTED = new Color(100, 116, 139);
+    private static final Color PRIMARY = new Color(37, 99, 235);
+    private static final Color SOFT_BLUE = new Color(219, 234, 254);
+    private static final Color SOFT_GREEN = new Color(220, 252, 231);
+    private static final Color SOFT_GREEN_SEL = new Color(167, 243, 208);
+    private static final Font FONT_BODY = new Font("Segoe UI", Font.PLAIN, 13);
+    private static final Font FONT_LABEL = new Font("Segoe UI", Font.PLAIN, 12);
+    private static final Font FONT_BOLD = new Font("Segoe UI", Font.BOLD, 13);
+    private static final Font FONT_TITLE = new Font("Segoe UI", Font.BOLD, 22);
 
     private static final java.util.logging.Logger logger =
             java.util.logging.Logger.getLogger(InstructorRating.class.getName());
 
     // One saved rating (one line of ratings.txt)
     private static class Rec {
+
         String ratingId = "";
         String studentId = "";
         String bookingId = "";
@@ -83,8 +91,151 @@ public class InstructorRating extends javax.swing.JFrame {
                 }
             }
         });
+        setLocationRelativeTo(null);
     }
 
+    // ===================== UI HELPERS (same as Manager) =====================
+    private JLabel titleLabel(String text) {
+        JLabel l = new JLabel(text);
+        l.setFont(FONT_TITLE);
+        l.setForeground(TEXT_MAIN);
+        return l;
+    }
+
+    private JLabel subtitleLabel(String text) {
+        JLabel l = new JLabel(text);
+        l.setFont(FONT_BODY);
+        l.setForeground(TEXT_MUTED);
+        return l;
+    }
+
+    private JLabel formLabel(String text) {
+        JLabel l = new JLabel(text);
+        l.setFont(FONT_LABEL);
+        l.setForeground(TEXT_MUTED);
+        return l;
+    }
+
+    private void styleField(JTextField f) {
+        f.setFont(FONT_BODY);
+        f.setForeground(TEXT_MAIN);
+        f.setBackground(new Color(248, 250, 252));
+        f.setBorder(BorderFactory.createCompoundBorder(
+                new RoundedBorder(BORDER_CLR, 8, 1),
+                BorderFactory.createEmptyBorder(8, 12, 8, 12)));
+    }
+
+    private JButton primaryBtn(String text) {
+        JButton b = new JButton(text);
+        b.setFont(FONT_BOLD);
+        b.setForeground(Color.WHITE);
+        b.setBackground(PRIMARY);
+        b.setOpaque(true);
+        b.setBorderPainted(false);
+        b.setFocusPainted(false);
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        b.setBorder(BorderFactory.createEmptyBorder(9, 18, 9, 18));
+        return b;
+    }
+
+    private JButton ghostBtn(String text) {
+        JButton b = new JButton(text);
+        b.setFont(FONT_BOLD);
+        b.setForeground(TEXT_MAIN);
+        b.setBackground(Color.WHITE);
+        b.setOpaque(true);
+        b.setFocusPainted(false);
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        b.setBorder(BorderFactory.createCompoundBorder(
+                new RoundedBorder(BORDER_CLR, 8, 1),
+                BorderFactory.createEmptyBorder(8, 16, 8, 16)));
+        return b;
+    }
+
+    private void styleRadio(JRadioButton r) {
+        r.setFont(FONT_BODY);
+        r.setForeground(TEXT_MAIN);
+        r.setBackground(Color.WHITE);
+        r.setOpaque(true);
+        r.setFocusPainted(false);
+    }
+
+    private void styleTable(JTable t) {
+        t.setFont(FONT_BODY);
+        t.setRowHeight(32);
+        t.setShowGrid(false);
+        t.setIntercellSpacing(new Dimension(0, 0));
+        t.setSelectionBackground(SOFT_BLUE);
+        t.setSelectionForeground(TEXT_MAIN);
+        t.setGridColor(BORDER_CLR);
+
+        JTableHeader h = t.getTableHeader();
+        h.setFont(FONT_BOLD);
+        h.setBackground(new Color(248, 250, 252));
+        h.setForeground(TEXT_MAIN);
+        h.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER_CLR));
+        h.setPreferredSize(new Dimension(0, 36));
+    }
+
+    private JScrollPane scroll(JComponent view) {
+        JScrollPane s = new JScrollPane(view);
+        s.setBorder(new RoundedBorder(BORDER_CLR, 10, 1));
+        s.getViewport().setBackground(Color.WHITE);
+        s.getVerticalScrollBar().setUnitIncrement(16);
+        s.setBackground(Color.WHITE);
+        return s;
+    }
+
+    private JPanel sectionHeader(String headerTitle, String headerSubtitle) {
+        JPanel p = new JPanel();
+        p.setOpaque(false);
+        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
+        JLabel t = titleLabel(headerTitle);
+        JLabel s = subtitleLabel(headerSubtitle);
+        t.setAlignmentX(Component.LEFT_ALIGNMENT);
+        s.setAlignmentX(Component.LEFT_ALIGNMENT);
+        p.add(t);
+        p.add(Box.createVerticalStrut(4));
+        p.add(s);
+        return p;
+    }
+
+    private static class RoundedBorder extends AbstractBorder {
+
+        private final Color color;
+        private final int radius;
+        private final int thickness;
+
+        RoundedBorder(Color c, int r, int t) {
+            color = c;
+            radius = r;
+            thickness = t;
+        }
+
+        @Override
+        public Insets getBorderInsets(Component c) {
+            return new Insets(thickness, thickness, thickness, thickness);
+        }
+
+        @Override
+        public Insets getBorderInsets(Component c, Insets i) {
+            i.set(thickness, thickness, thickness, thickness);
+            return i;
+        }
+
+        @Override
+        public void paintBorder(Component c, Graphics g, int x, int y, int w, int h) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(color);
+            g2.setStroke(new BasicStroke(thickness));
+            g2.drawRoundRect(x + thickness / 2, y + thickness / 2,
+                    w - thickness, h - thickness, radius, radius);
+            g2.dispose();
+        }
+    }
+
+    // ===================== LOGIC (unchanged, except row colours/border in renderer) =====================
     private void setupRating() {
         JRadioButton[] radios = {btn1, btn2, btn3, btn4, btn5};
         for (JRadioButton r : radios) {
@@ -93,20 +244,23 @@ public class InstructorRating extends javax.swing.JFrame {
 
         jTable1.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
-        // (2) rated bookings are shown in green
+        // rated bookings are shown in green
         jTable1.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable t, Object value,
                     boolean isSelected, boolean hasFocus, int row, int column) {
                 Component c = super.getTableCellRendererComponent(t, value, isSelected, hasFocus, row, column);
+                setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER_CLR),
+                        BorderFactory.createEmptyBorder(0, 12, 0, 12)));
                 Object id = t.getValueAt(row, 0);
                 boolean rated = id != null && ratedBookings.containsKey(id.toString().trim());
                 if (rated) {
-                    c.setBackground(isSelected ? new Color(120, 190, 130) : new Color(198, 239, 206));
+                    c.setBackground(isSelected ? SOFT_GREEN_SEL : SOFT_GREEN);
                 } else {
                     c.setBackground(isSelected ? t.getSelectionBackground() : t.getBackground());
                 }
-                c.setForeground(Color.BLACK);
+                c.setForeground(TEXT_MAIN);
                 return c;
             }
         });
@@ -139,41 +293,43 @@ public class InstructorRating extends javax.swing.JFrame {
             }
         });
     }
-    
-    private void loadInstructorMappings() {
-    instructorNameToId.clear();
 
-    if (Files.exists(schedulesPath)) {
-        try {
-            for (String line : Files.readAllLines(schedulesPath, StandardCharsets.UTF_8)) {
-                if (line.isBlank()) {
-                    continue;
-                }
-                String[] s = line.split("\\s*\\|\\s*", -1);
-                // s[2] = Instructor Name, s[9] = InstructorID (UID...)
-                if (s.length >= 10) {
-                    String instName = s[2].trim();
-                    String instId = s[9].trim();
-                    if (!instName.isEmpty() && !"-".equals(instName)
-                            && !instId.isEmpty() && !"-".equals(instId)) {
-                        instructorNameToId.putIfAbsent(instName.toLowerCase(), instId);
+    private void loadInstructorMappings() {
+        instructorNameToId.clear();
+
+        if (Files.exists(schedulesPath)) {
+            try {
+                for (String line : Files.readAllLines(schedulesPath, StandardCharsets.UTF_8)) {
+                    if (line.isBlank()) {
+                        continue;
+                    }
+                    String[] s = line.split("\\s*\\|\\s*", -1);
+                    // s[2] = Instructor Name, s[9] = InstructorID (UID...)
+                    if (s.length >= 10) {
+                        String instName = s[2].trim();
+                        String instId = s[9].trim();
+                        if (!instName.isEmpty() && !"-".equals(instName)
+                                && !instId.isEmpty() && !"-".equals(instId)) {
+                            instructorNameToId.putIfAbsent(instName.toLowerCase(), instId);
+                        }
                     }
                 }
+            } catch (IOException ignored) {
             }
-        } catch (IOException ignored) {
         }
     }
-}
+
     private String resolveInstructorId(String instructorName) {
-    if (instructorName == null || instructorName.isBlank() || "-".equals(instructorName.trim())) {
-        return "-";
+        if (instructorName == null || instructorName.isBlank() || "-".equals(instructorName.trim())) {
+            return "-";
+        }
+        String trimmed = instructorName.trim();
+        if (trimmed.matches("(?i)UID\\d+")) {
+            return trimmed.toUpperCase();
+        }
+        return instructorNameToId.getOrDefault(trimmed.toLowerCase(), "-");
     }
-    String trimmed = instructorName.trim();
-    if (trimmed.matches("(?i)UID\\d+")) {
-        return trimmed.toUpperCase();
-    }
-    return instructorNameToId.getOrDefault(trimmed.toLowerCase(), "-");
-}
+
     private List<Object[]> loadStudentBookingsFromFiles() {
         loadInstructorMappings();
         List<Object[]> result = new ArrayList<>();
@@ -207,7 +363,7 @@ public class InstructorRating extends javax.swing.JFrame {
             }
         }
 
-        // ClassID -> 所有相关的 AttendanceID 列表
+        // ClassID -> all related AttendanceIDs
         Map<String, List<String>> classToAttendances = new HashMap<>();
         Path attListPath = Paths.get("data", "attendanceList.txt");
         if (Files.exists(attListPath)) {
@@ -267,7 +423,7 @@ public class InstructorRating extends javax.swing.JFrame {
                     continue;
                 }
 
-                // 查找当前学生在当前 ClassID 下的考勤记录
+                // find this student's attendance record for this ClassID
                 String matchedAtt = null;
                 List<String> attIds = classToAttendances.get(classID);
                 if (attIds != null) {
@@ -280,7 +436,7 @@ public class InstructorRating extends javax.swing.JFrame {
                     }
                 }
 
-                // 还没有考勤记录 -> 不显示
+                // no attendance record yet -> don't show
                 if (matchedAtt == null) {
                     continue;
                 }
@@ -289,7 +445,7 @@ public class InstructorRating extends javax.swing.JFrame {
                         ? "Attended"
                         : matchedAtt;
                 if (!"Attended".equalsIgnoreCase(displayAttendance)) {
-                    continue; // 不显示 Absent 等未签到记录
+                    continue; // don't show Absent etc.
                 }
                 String[] sch = scheduleMap.get(classID);
                 String className = (sch != null && !sch[0].isEmpty()) ? sch[0] : classID;
@@ -378,7 +534,7 @@ public class InstructorRating extends javax.swing.JFrame {
         String attendance = attObj.toString().trim();
         Rec existing = ratedBookings.get(id);
 
-        // 未签到：不能评分或修改；若之前有评分则只读展示
+        // not attended: cannot rate or edit; show previous rating read-only
         if (!attendance.equalsIgnoreCase("Attended")) {
             clearForm();
             setRatingEnabled(false);
@@ -414,7 +570,7 @@ public class InstructorRating extends javax.swing.JFrame {
             return;
         }
 
-        // 已签到且已开课：先清空，再回显已有评分
+        // attended and started: clear, then show existing rating
         clearForm();
         setRatingEnabled(true);
         if (existing != null) {
@@ -469,7 +625,7 @@ public class InstructorRating extends javax.swing.JFrame {
                 Files.write(outFile.toPath(), (formatLine(rec) + System.lineSeparator()).getBytes(StandardCharsets.UTF_8),
                         StandardOpenOption.CREATE, StandardOpenOption.APPEND);
             } else {
-                // (3) edited rating -> replace the old line
+                // edited rating -> replace the old line
                 updateRatingInFile(rec);
             }
         } catch (IOException ex) {
@@ -479,20 +635,17 @@ public class InstructorRating extends javax.swing.JFrame {
 
         ratedBookings.put(bookingId, rec);
 
-        // (2) repaint so the rated row turns green
+        // repaint so the rated row turns green
         jTable1.repaint();
         btnsubmit.setText("Update");
 
-        // (4) just say thank you - no file path
         JOptionPane.showMessageDialog(this, "Thank you for your feedback!");
-  
     }
 
     private String formatLine(Rec r) {
         // Format: RatingID|StudentID|BookingID|InstructorID|RatingStar|Description
         return r.ratingId + "|" + r.studentId + "|" + r.bookingId + "|"
                 + r.instructorId + "|" + r.star + "|" + r.desc;
-        
     }
 
     private void updateRatingInFile(Rec rec) throws IOException {
@@ -563,7 +716,7 @@ public class InstructorRating extends javax.swing.JFrame {
             r.star = p[4].trim();
             r.desc = p[5].trim();
         } else if (p.length >= 5 && first.matches("R\\d+")) {
-            // 兼容旧 5 列：RatingID|BookingID|InstructorID|RatingStar|Description
+            // old 5 columns: RatingID|BookingID|InstructorID|RatingStar|Description
             r.ratingId = first;
             r.bookingId = p[1].trim();
             r.instructorId = p[2].trim();
@@ -613,174 +766,101 @@ public class InstructorRating extends javax.swing.JFrame {
         } catch (IOException ignored) {
         }
     }
-    /**
-     * This method is called from within the constructor to initialize the form.
-     * WARNING: Do NOT modify this code. The content of this method is always
-     * regenerated by the Form Editor.
-     */
-    @SuppressWarnings("unchecked")
-    // <editor-fold defaultstate="collapsed" desc="Generated Code">                          
+
+    // ===================== UI (only layout/styling changed) =====================
     private void initComponents() {
 
-        jLabel2 = new javax.swing.JLabel();
-        jScrollPane2 = new javax.swing.JScrollPane();
-        jTable2 = new javax.swing.JTable();
-        jLabel1 = new javax.swing.JLabel();
         jScrollPane1 = new javax.swing.JScrollPane();
         jTable1 = new javax.swing.JTable();
-        btnClear = new javax.swing.JButton();
-        btnsubmit = new javax.swing.JButton();
-        jLabel5 = new javax.swing.JLabel();
-        btn1 = new javax.swing.JRadioButton();
-        btn2 = new javax.swing.JRadioButton();
-        btn4 = new javax.swing.JRadioButton();
-        btn5 = new javax.swing.JRadioButton();
-        btn3 = new javax.swing.JRadioButton();
-        jLabel6 = new javax.swing.JLabel();
-        txtfeedback = new javax.swing.JTextField();
-        btnBack = new javax.swing.JButton();
-
-        jLabel2.setText("jLabel2");
-
-        jTable2.setModel(new javax.swing.table.DefaultTableModel(
-            new Object [][] {
-                {null, null, null, null},
-                {null, null, null, null},
-                {null, null, null, null},
-                {null, null, null, null}
-            },
-            new String [] {
-                "Title 1", "Title 2", "Title 3", "Title 4"
-            }
-        ));
-        jScrollPane2.setViewportView(jTable2);
+        btnClear = ghostBtn("Clear");
+        btnsubmit = primaryBtn("Submit");
+        jLabel5 = formLabel("Rating");
+        btn1 = new javax.swing.JRadioButton("1");
+        btn2 = new javax.swing.JRadioButton("2");
+        btn3 = new javax.swing.JRadioButton("3");
+        btn4 = new javax.swing.JRadioButton("4");
+        btn5 = new javax.swing.JRadioButton("5");
+        jLabel6 = formLabel("My feedback");
+        txtfeedback = new javax.swing.JTextField(30);
+        btnBack = ghostBtn("← Back");
 
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
-
-        jLabel1.setText("Instructor Rating ");
+        setTitle("Instructor Rating");
 
         jTable1.setModel(new javax.swing.table.DefaultTableModel(
-            new Object [][] {
-                {null, null, null, null},
-                {null, null, null, null},
-                {null, null, null, null},
-                {null, null, null, null}
-            },
-            new String [] {
-                "BookingID", "Class", "Instructor", "Data"
-            }
-        ));
-        jScrollPane1.setViewportView(jTable1);
+                new Object[][]{},
+                new String[]{"BookingID", "Class", "Instructor", "Date", "Attendance"}));
+        styleTable(jTable1);
+        jScrollPane1 = scroll(jTable1);
 
-        btnClear.setText("Clear");
+        styleField(txtfeedback);
+        for (JRadioButton r : new JRadioButton[]{btn1, btn2, btn3, btn4, btn5}) {
+            styleRadio(r);
+        }
 
-        btnsubmit.setText("Submit");
+        // Rating row
+        JPanel ratingRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        ratingRow.setBackground(CARD_BG);
+        ratingRow.add(btn1);
+        ratingRow.add(btn2);
+        ratingRow.add(btn3);
+        ratingRow.add(btn4);
+        ratingRow.add(btn5);
 
-        jLabel5.setText("Rating:");
+        JPanel formRows = new JPanel(new GridBagLayout());
+        formRows.setBackground(CARD_BG);
+        GridBagConstraints g = new GridBagConstraints();
+        g.insets = new Insets(6, 6, 6, 6);
+        g.fill = GridBagConstraints.HORIZONTAL;
+        g.gridx = 0;
+        g.gridy = 0;
+        g.weightx = 0;
+        formRows.add(jLabel5, g);
+        g.gridx = 1;
+        g.weightx = 1;
+        formRows.add(ratingRow, g);
+        g.gridx = 0;
+        g.gridy = 1;
+        g.weightx = 0;
+        formRows.add(jLabel6, g);
+        g.gridx = 1;
+        g.weightx = 1;
+        formRows.add(txtfeedback, g);
 
-        btn1.setText("1");
+        JPanel formCard = new JPanel(new BorderLayout());
+        formCard.setBackground(CARD_BG);
+        formCard.setBorder(BorderFactory.createCompoundBorder(
+                new RoundedBorder(BORDER_CLR, 12, 1),
+                BorderFactory.createEmptyBorder(14, 18, 14, 18)));
+        formCard.add(formRows, BorderLayout.CENTER);
 
-        btn2.setText("2");
-        btn2.addActionListener(this::btn2ActionPerformed);
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        buttons.setOpaque(false);
+        buttons.add(btnBack);
+        buttons.add(btnClear);
+        buttons.add(btnsubmit);
 
-        btn4.setText("4");
+        JPanel bottom = new JPanel(new BorderLayout(0, 12));
+        bottom.setOpaque(false);
+        bottom.add(formCard, BorderLayout.CENTER);
+        bottom.add(buttons, BorderLayout.SOUTH);
 
-        btn5.setText("5");
+        JPanel page = new JPanel(new BorderLayout(0, 16));
+        page.setBackground(BG_PAGE);
+        page.setBorder(BorderFactory.createEmptyBorder(24, 28, 24, 28));
+        page.add(sectionHeader("Instructor Rating",
+                "Rate instructors for classes you have attended"), BorderLayout.NORTH);
+        page.add(jScrollPane1, BorderLayout.CENTER);
+        page.add(bottom, BorderLayout.SOUTH);
 
-        btn3.setText("3");
-        btn3.addActionListener(this::btn3ActionPerformed);
+        getContentPane().setBackground(BG_PAGE);
+        getContentPane().setLayout(new BorderLayout());
+        getContentPane().add(page, BorderLayout.CENTER);
 
-        jLabel6.setText("My feedback");
+        setSize(900, 640);
+        setMinimumSize(new Dimension(760, 560));
+    }
 
-        txtfeedback.addActionListener(this::txtfeedbackActionPerformed);
-
-        btnBack.setText("Back");
-
-        javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
-        getContentPane().setLayout(layout);
-        layout.setHorizontalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(layout.createSequentialGroup()
-                .addContainerGap(14, Short.MAX_VALUE)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING)
-                        .addComponent(txtfeedback, javax.swing.GroupLayout.PREFERRED_SIZE, 540, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addGroup(layout.createSequentialGroup()
-                            .addComponent(btnsubmit)
-                            .addGap(18, 18, 18)
-                            .addComponent(btnClear)
-                            .addGap(18, 18, 18)
-                            .addComponent(btnBack))
-                        .addComponent(jScrollPane1, javax.swing.GroupLayout.PREFERRED_SIZE, 540, javax.swing.GroupLayout.PREFERRED_SIZE))
-                    .addComponent(jLabel6, javax.swing.GroupLayout.PREFERRED_SIZE, 72, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(jLabel5, javax.swing.GroupLayout.PREFERRED_SIZE, 66, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addContainerGap(16, Short.MAX_VALUE))
-            .addGroup(layout.createSequentialGroup()
-                .addContainerGap()
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addGroup(layout.createSequentialGroup()
-                        .addGap(72, 72, 72)
-                        .addComponent(btn1, javax.swing.GroupLayout.PREFERRED_SIZE, 41, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(btn2, javax.swing.GroupLayout.PREFERRED_SIZE, 37, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
-                        .addComponent(btn3, javax.swing.GroupLayout.PREFERRED_SIZE, 42, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(btn4, javax.swing.GroupLayout.PREFERRED_SIZE, 41, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(btn5, javax.swing.GroupLayout.PREFERRED_SIZE, 40, javax.swing.GroupLayout.PREFERRED_SIZE))
-                    .addComponent(jLabel1))
-                .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
-        );
-        layout.setVerticalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(layout.createSequentialGroup()
-                .addGap(24, 24, 24)
-                .addComponent(jLabel1)
-                .addGap(18, 18, 18)
-                .addComponent(jScrollPane1, javax.swing.GroupLayout.PREFERRED_SIZE, 102, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(18, 18, 18)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                        .addComponent(btn1)
-                        .addComponent(btn2)
-                        .addComponent(btn3)
-                        .addComponent(btn4)
-                        .addComponent(btn5))
-                    .addComponent(jLabel5))
-                .addGap(11, 11, 11)
-                .addComponent(jLabel6)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
-                .addComponent(txtfeedback, javax.swing.GroupLayout.PREFERRED_SIZE, 56, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(12, 12, 12)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(btnClear)
-                    .addComponent(btnsubmit)
-                    .addComponent(btnBack))
-                .addContainerGap(80, Short.MAX_VALUE))
-        );
-
-        pack();
-    }// </editor-fold>                        
-
-    private void btn2ActionPerformed(java.awt.event.ActionEvent evt) {                                     
-        // TODO add your handling code here:
-    }                                    
-
-    private void txtfeedbackActionPerformed(java.awt.event.ActionEvent evt) {                                            
-        // TODO add your handling code here:
-    }                                           
-
-    private void btn3ActionPerformed(java.awt.event.ActionEvent evt) {                                     
-        // TODO add your handling code here:
-    }                                    
-
-    /**
-     * @param args the command line arguments
-     */
-    
-
-    // Variables declaration - do not modify                     
     private javax.swing.JRadioButton btn1;
     private javax.swing.JRadioButton btn2;
     private javax.swing.JRadioButton btn3;
@@ -789,14 +869,9 @@ public class InstructorRating extends javax.swing.JFrame {
     private javax.swing.JButton btnBack;
     private javax.swing.JButton btnClear;
     private javax.swing.JButton btnsubmit;
-    private javax.swing.JLabel jLabel1;
-    private javax.swing.JLabel jLabel2;
     private javax.swing.JLabel jLabel5;
     private javax.swing.JLabel jLabel6;
     private javax.swing.JScrollPane jScrollPane1;
-    private javax.swing.JScrollPane jScrollPane2;
     private javax.swing.JTable jTable1;
-    private javax.swing.JTable jTable2;
     private javax.swing.JTextField txtfeedback;
-    // End of variables declaration                   
 }
