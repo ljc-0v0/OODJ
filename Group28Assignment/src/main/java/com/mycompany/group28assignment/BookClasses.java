@@ -44,12 +44,13 @@ public class BookClasses extends javax.swing.JFrame {
     private static final Pattern BOOKING_ID_PATTERN = Pattern.compile("^B(\\d+)$", Pattern.CASE_INSENSITIVE);
 
     // Default discipline used when schedules.txt has no 11th field
-    private static final String DEFAULT_DISCIPLINE = "General";
-
+    private static final String DEFAULT_INSTRUCTOR = "General";
     // Table columns (shared by initComponents and configureTableColumns)
     private static final String[] TABLE_COLUMNS = {
-        "ClassID", "ClassName", "Instructor", "Discipline", "Date", "Time", "Capacity", "Fee(RM)"
+    "ClassID", "ClassName", "Discipline", "Instructor",
+    "Date", "Time", "Capacity", "Fee(RM)"
     };
+    
 
     private final String studentID;
     private final javax.swing.JFrame parentDashboard;
@@ -194,6 +195,8 @@ public class BookClasses extends javax.swing.JFrame {
         t.setGridColor(BORDER_CLR);
 
         JTableHeader h = t.getTableHeader();
+        h.setResizingAllowed(false);
+        h.setReorderingAllowed(false);
         h.setFont(FONT_BOLD);
         h.setBackground(new Color(248, 250, 252));
         h.setForeground(TEXT_MAIN);
@@ -470,9 +473,9 @@ public class BookClasses extends javax.swing.JFrame {
                 }
 
                 String className = s[1].trim();
-                String instructor = s[2].trim();
-                String discipline = (s.length > 10 && !s[10].trim().isEmpty())
-                        ? s[10].trim() : DEFAULT_DISCIPLINE;
+                String discipline = s[2].trim();
+                String instructor = (s.length > 10 && !s[10].trim().isEmpty())
+                 ? s[10].trim() : DEFAULT_INSTRUCTOR;
                 String date = s[3].trim();
                 String time = toAmPm(s[4].trim());
                 String status = s[6].trim().isEmpty() ? "Available" : s[6].trim();
@@ -548,7 +551,8 @@ public class BookClasses extends javax.swing.JFrame {
                 }
 
                 Object[] row = new Object[]{
-                    classID, className, instructor, discipline, date, time, capacityDisplay, fee
+                classID, className, discipline, instructor,
+                date, time, capacityDisplay, fee
                 };
                 rows.add(new ClassEntry(parsed, date, row));
             }
@@ -624,8 +628,8 @@ public class BookClasses extends javax.swing.JFrame {
         // 0=ClassID, 1=ClassName, 2=Instructor, 3=Discipline, 4=Date, 5=Time, 6=Capacity, 7=Fee(RM)
         String classID = model.getValueAt(selectedRow, 0).toString();
         String className = model.getValueAt(selectedRow, 1).toString();
-        String instructor = model.getValueAt(selectedRow, 2).toString();
-        String discipline = model.getValueAt(selectedRow, 3).toString();
+        String discipline = model.getValueAt(selectedRow, 2).toString();
+        String instructor = model.getValueAt(selectedRow, 3).toString();
         String date = model.getValueAt(selectedRow, 4).toString();
         String time = model.getValueAt(selectedRow, 5).toString();
         String slotsText = model.getValueAt(selectedRow, 6).toString();
