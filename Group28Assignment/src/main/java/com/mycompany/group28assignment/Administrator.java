@@ -1,20 +1,41 @@
-
 package com.mycompany.group28assignment;
 
 import java.awt.*;
 import java.awt.event.*;
+import java.io.*;
 import java.nio.file.*;
 import java.util.*;
 import java.util.List;
 import javax.swing.*;
+import javax.swing.border.*;
 import javax.swing.event.*;
 import javax.swing.table.*;
 import org.apache.commons.codec.digest.DigestUtils;
 
 public class Administrator extends User {
 
+    // ===================== MODERN UI CONSTANTS (same as Manager) =====================
+    private static final Color BG_PAGE = new Color(245, 247, 250);
+    private static final Color CARD_BG = Color.WHITE;
+    private static final Color BORDER_CLR = new Color(226, 232, 240);
+    private static final Color TEXT_MAIN = new Color(30, 41, 59);
+    private static final Color TEXT_MUTED = new Color(100, 116, 139);
+    private static final Color PRIMARY = new Color(37, 99, 235);
+    private static final Color SUCCESS = new Color(22, 163, 74);
+    private static final Color DANGER = new Color(220, 38, 38);
+    private static final Color SOFT_BLUE = new Color(219, 234, 254);
+    private static final Color SOFT_RED = new Color(254, 226, 226);
+    private static final Color SOFT_GREEN = new Color(220, 252, 231);
+    private static final Font FONT_BODY = new Font("Segoe UI", Font.PLAIN, 13);
+    private static final Font FONT_LABEL = new Font("Segoe UI", Font.PLAIN, 12);
+    private static final Font FONT_BOLD = new Font("Segoe UI", Font.BOLD, 13);
+    private static final Font FONT_TITLE = new Font("Segoe UI", Font.BOLD, 22);
+
     private static final String USER_FILE = "data/users.txt";
     private static final String PAYMENT_FILE = "data/datapayment.txt";
+    private static final String SCHEDULE_FILE = "data/schedules.txt";
+    private static final String PASSWORD_REGEX
+            = "^(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9]).{8,}$";
 
     private static final String[] STAFF_ROLES = {
         "Instructor", "Attendance Officer", "Facility Officer"
@@ -26,9 +47,220 @@ public class Administrator extends User {
         super(userID);
     }
 
+    // ===================== UI HELPERS =====================
+    private JPanel pagePanel() {
+        JPanel p = new JPanel(new BorderLayout(0, 16));
+        p.setBackground(BG_PAGE);
+        p.setBorder(BorderFactory.createEmptyBorder(24, 28, 24, 28));
+        return p;
+    }
+
+    private JPanel card(LayoutManager lm) {
+        JPanel c = new JPanel(lm);
+        c.setBackground(CARD_BG);
+        c.setBorder(BorderFactory.createCompoundBorder(
+                new RoundedBorder(BORDER_CLR, 12, 1),
+                BorderFactory.createEmptyBorder(20, 22, 20, 22)));
+        return c;
+    }
+
+    private JLabel titleLabel(String text) {
+        JLabel l = new JLabel(text);
+        l.setFont(FONT_TITLE);
+        l.setForeground(TEXT_MAIN);
+        return l;
+    }
+
+    private JLabel subtitleLabel(String text) {
+        JLabel l = new JLabel(text);
+        l.setFont(FONT_BODY);
+        l.setForeground(TEXT_MUTED);
+        return l;
+    }
+
+    private JLabel formLabel(String text) {
+        JLabel l = new JLabel(text);
+        l.setFont(FONT_LABEL);
+        l.setForeground(TEXT_MUTED);
+        return l;
+    }
+
+    private void styleField(JTextField f) {
+        f.setFont(FONT_BODY);
+        f.setForeground(TEXT_MAIN);
+        f.setBackground(new Color(248, 250, 252));
+        f.setBorder(BorderFactory.createCompoundBorder(
+                new RoundedBorder(BORDER_CLR, 8, 1),
+                BorderFactory.createEmptyBorder(8, 12, 8, 12)));
+    }
+
+    private JButton primaryBtn(String text) {
+        JButton b = new JButton(text);
+        b.setFont(FONT_BOLD);
+        b.setForeground(Color.WHITE);
+        b.setBackground(PRIMARY);
+        b.setOpaque(true);
+        b.setBorderPainted(false);
+        b.setFocusPainted(false);
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        b.setBorder(BorderFactory.createEmptyBorder(9, 18, 9, 18));
+        return b;
+    }
+
+    private JButton successBtn(String text) {
+        JButton b = primaryBtn(text);
+        b.setBackground(SUCCESS);
+        return b;
+    }
+
+    private JButton dangerBtn(String text) {
+        JButton b = primaryBtn(text);
+        b.setBackground(DANGER);
+        return b;
+    }
+
+    private JButton ghostBtn(String text) {
+        JButton b = new JButton(text);
+        b.setFont(FONT_BOLD);
+        b.setForeground(TEXT_MAIN);
+        b.setBackground(Color.WHITE);
+        b.setOpaque(true);
+        b.setFocusPainted(false);
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        b.setBorder(BorderFactory.createCompoundBorder(
+                new RoundedBorder(BORDER_CLR, 8, 1),
+                BorderFactory.createEmptyBorder(8, 16, 8, 16)));
+        return b;
+    }
+
+    private void styleCombo(JComboBox<?> c) {
+        c.setFont(FONT_BODY);
+        c.setBackground(Color.WHITE);
+        c.setForeground(TEXT_MAIN);
+    }
+
+    private void styleCheck(JCheckBox c) {
+        c.setFont(FONT_BODY);
+        c.setBackground(Color.WHITE);
+        c.setOpaque(true);
+    }
+
+    private void styleTable(JTable t) {
+        t.setFont(FONT_BODY);
+        t.setRowHeight(32);
+        t.setShowGrid(false);
+        t.setIntercellSpacing(new Dimension(0, 0));
+        t.setSelectionBackground(SOFT_BLUE);
+        t.setSelectionForeground(TEXT_MAIN);
+        t.setGridColor(BORDER_CLR);
+        t.setFillsViewportHeight(true);
+
+        JTableHeader h = t.getTableHeader();
+        h.setFont(FONT_BOLD);
+        h.setBackground(new Color(248, 250, 252));
+        h.setForeground(TEXT_MAIN);
+        h.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER_CLR));
+        h.setPreferredSize(new Dimension(0, 36));
+        h.setReorderingAllowed(false);
+
+        DefaultTableCellRenderer r = new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable t, Object v,
+                    boolean sel, boolean foc, int row, int col) {
+                Component c = super.getTableCellRendererComponent(t, v, sel, foc, row, col);
+                setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER_CLR),
+                        BorderFactory.createEmptyBorder(0, 12, 0, 12)));
+                return c;
+            }
+        };
+        t.setDefaultRenderer(Object.class, r);
+        t.setDefaultRenderer(Integer.class, r);
+    }
+
+    private JScrollPane scroll(JComponent view) {
+        JScrollPane s = new JScrollPane(view);
+        s.setBorder(new RoundedBorder(BORDER_CLR, 10, 1));
+        s.getViewport().setBackground(Color.WHITE);
+        s.getVerticalScrollBar().setUnitIncrement(16);
+        s.setBackground(Color.WHITE);
+        return s;
+    }
+
+    private JPanel sectionHeader(String headerTitle, String headerSubtitle) {
+        JPanel p = new JPanel();
+        p.setOpaque(false);
+        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
+        JLabel t = titleLabel(headerTitle);
+        JLabel s = subtitleLabel(headerSubtitle);
+        t.setAlignmentX(Component.LEFT_ALIGNMENT);
+        s.setAlignmentX(Component.LEFT_ALIGNMENT);
+        p.add(t);
+        p.add(Box.createVerticalStrut(4));
+        p.add(s);
+        return p;
+    }
+
+    private JPanel buildForm(JComponent[][] rows) {
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setBackground(CARD_BG);
+        GridBagConstraints g = new GridBagConstraints();
+        g.insets = new Insets(6, 6, 6, 6);
+        g.fill = GridBagConstraints.HORIZONTAL;
+        for (int r = 0; r < rows.length; r++) {
+            g.gridy = r;
+            g.gridx = 0;
+            g.weightx = 0;
+            if (rows[r][0] != null) {
+                form.add(rows[r][0], g);
+            }
+            g.gridx = 1;
+            g.weightx = 1;
+            if (rows[r][1] != null) {
+                form.add(rows[r][1], g);
+            }
+        }
+        return form;
+    }
+
+    // ===================== ROUNDED BORDER =====================
+    private static class RoundedBorder extends AbstractBorder {
+
+        private final Color color;
+        private final int radius;
+        private final int thickness;
+
+        RoundedBorder(Color c, int r, int t) {
+            color = c;
+            radius = r;
+            thickness = t;
+        }
+
+        @Override
+        public Insets getBorderInsets(Component c) {
+            return new Insets(thickness, thickness, thickness, thickness);
+        }
+
+        @Override
+        public Insets getBorderInsets(Component c, Insets i) {
+            i.set(thickness, thickness, thickness, thickness);
+            return i;
+        }
+
+        @Override
+        public void paintBorder(Component c, Graphics g, int x, int y, int w, int h) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(color);
+            g2.setStroke(new BasicStroke(thickness));
+            g2.drawRoundRect(x + thickness / 2, y + thickness / 2,
+                    w - thickness, h - thickness, radius, radius);
+            g2.dispose();
+        }
+    }
+
     // DASHBOARD 
 
-    
     public JPanel createDashboard(MainFrame frame) {
 
         JPanel outer = new JPanel(new BorderLayout(0, 20));
@@ -114,8 +346,6 @@ public class Administrator extends User {
         return outer;
     }
 
-
-
     private void styleCardButton(JButton btn) {
 
         btn.setLayout(new BorderLayout());
@@ -165,7 +395,6 @@ public class Administrator extends User {
         });
     }
 
-
     private void styleLogoutButton(JButton btn) {
         btn.setBackground(new Color(220, 53, 69));
         btn.setForeground(Color.WHITE);
@@ -175,47 +404,8 @@ public class Administrator extends User {
         btn.setBorder(BorderFactory.createEmptyBorder(10, 24, 10, 24));
         btn.setOpaque(true);
     }
-    
-        private void stylePaymentButton(
-            JButton btn, Color background, Color foreground) {
 
-        btn.setFont(new Font("Segoe UI", Font.BOLD, 13));
-        btn.setBackground(background);
-        btn.setForeground(foreground);
-        btn.setFocusPainted(false);
-        btn.setOpaque(true);
-        btn.setContentAreaFilled(true);
-        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-
-        Color borderColor = background.equals(Color.WHITE)
-                ? new Color(203, 213, 225)
-                : background;
-
-        btn.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(borderColor, 1, true),
-                BorderFactory.createEmptyBorder(9, 18, 9, 18)
-        ));
-
-        btn.addMouseListener(new MouseAdapter() {
-
-            @Override
-            public void mouseEntered(MouseEvent e) {
-                if (background.equals(Color.WHITE)) {
-                    btn.setBackground(new Color(239, 246, 255));
-                } else {
-                    btn.setBackground(background.darker());
-                }
-            }
-
-            @Override
-            public void mouseExited(MouseEvent e) {
-                btn.setBackground(background);
-            }
-        });
-    }
-
-    // STAFF / STUDENT PAGES
-
+    // ===================== STAFF / STUDENT PAGES =====================
     public JPanel createStaffPanel(MainFrame frame) {
         return accountListPanel(
                 frame, "Manage Staff", STAFF_ROLES, "AdminStaff");
@@ -226,15 +416,15 @@ public class Administrator extends User {
                 frame, "Manage Students", STUDENT_ROLES, "AdminStudents");
     }
 
-    // ACCOUNT LIST 
-
+    // ===================== ACCOUNT LIST =====================
     private JPanel accountListPanel(
             MainFrame frame,
             String title,
             String[] roles,
             String cardName) {
 
-        JPanel panel = new JPanel(new BorderLayout());
+        final boolean isStaff = roles.length > 1;
+        final String noun = isStaff ? "staff" : "student";
 
         String[] columns = {
             "ID", "Name", "Email", "Phone No.",
@@ -265,24 +455,20 @@ public class Administrator extends User {
                             getModel().getValueAt(
                                     convertRowIndexToModel(row), 5));
 
-                    c.setBackground(active
-                            ? new Color(220, 255, 220)
-                            : new Color(255, 225, 225));
-
-                    c.setForeground(Color.BLACK);
+                    c.setBackground(active ? SOFT_GREEN : SOFT_RED);
+                    c.setForeground(TEXT_MAIN);
                 }
 
                 return c;
             }
         };
 
+        styleTable(table);
         table.setDefaultEditor(Object.class, null);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        table.setRowHeight(25);
 
-        TableRowSorter<TableModel> sorter =
-                new TableRowSorter<>(table.getModel());
-
+        TableRowSorter<TableModel> sorter
+                = new TableRowSorter<>(table.getModel());
         table.setRowSorter(sorter);
 
         table.addMouseListener(new MouseAdapter() {
@@ -299,22 +485,20 @@ public class Administrator extends User {
                         return;
                     }
 
-                    int modelRow =
-                            table.convertRowIndexToModel(viewRow);
+                    int modelRow = table.convertRowIndexToModel(viewRow);
 
-                    String uid = model.getValueAt(
-                            modelRow, 0).toString();
+                    String uid = model.getValueAt(modelRow, 0).toString();
 
                     frame.refresh("AdminEdit",
                             () -> editAccountPanel(
                                     frame, uid, roles, cardName));
-
                 }
             }
         });
 
-        // Search and filter
-        JTextField searchField = new JTextField(25);
+        // ---- Search and filter ----
+        JTextField searchField = new JTextField(22);
+        styleField(searchField);
 
         String[] fields = {
             "All", "ID", "Name", "Email",
@@ -322,14 +506,12 @@ public class Administrator extends User {
         };
 
         JComboBox<String> columnBox = new JComboBox<>(fields);
+        styleCombo(columnBox);
 
-        String[] statusFields = {
-            "All", "Active", "Deactivated"
-        };
+        String[] statusFields = {"All", "Active", "Deactivated"};
 
-        JComboBox<String> statusBox =
-                new JComboBox<>(statusFields);
-
+        JComboBox<String> statusBox = new JComboBox<>(statusFields);
+        styleCombo(statusBox);
         statusBox.setSelectedIndex(1);
 
         Runnable applyFilter = () -> {
@@ -339,8 +521,8 @@ public class Administrator extends User {
             int colIndex = columnBox.getSelectedIndex() - 1;
             int statusIndex = statusBox.getSelectedIndex();
 
-            List<RowFilter<TableModel, Integer>> filters =
-                    new ArrayList<>();
+            List<RowFilter<TableModel, Integer>> filters
+                    = new ArrayList<>();
 
             if (!search.isEmpty()) {
 
@@ -388,72 +570,79 @@ public class Administrator extends User {
         columnBox.addActionListener(e -> applyFilter.run());
         statusBox.addActionListener(e -> applyFilter.run());
 
-        JButton searchBtn = new JButton("Search");
-        searchBtn.setBackground(new Color(160, 231, 255));
+        JButton searchBtn = primaryBtn("Search");
         searchBtn.addActionListener(e -> applyFilter.run());
 
-        JButton resetBtn = new JButton("Reset");
-        resetBtn.setBackground(new Color(248, 152, 152));
-
+        JButton resetBtn = ghostBtn("Reset");
         resetBtn.addActionListener(e -> {
             searchField.setText("");
             columnBox.setSelectedIndex(0);
             statusBox.setSelectedIndex(1);
             sorter.setRowFilter(null);
+            applyFilter.run();
             searchField.requestFocus();
         });
 
-        JButton addBtn = new JButton("Add");
-        addBtn.setBackground(new Color(5, 144, 255));
-        addBtn.setForeground(Color.WHITE);
+        JButton addBtn = primaryBtn("+ Add " + (isStaff ? "Staff" : "Student"));
+        addBtn.addActionListener(e
+                -> frame.refresh("AdminCreate",
+                        () -> createAccountPanel(frame, roles, cardName)));
 
-        addBtn.addActionListener(e -> {
-            frame.refresh("AdminCreate",
-                    () -> createAccountPanel(
-                            frame, roles, cardName));
-        });
-
-        JButton refreshBtn = new JButton("Refresh");
-        refreshBtn.setBackground(new Color(180, 240, 200));
-
-        refreshBtn.addActionListener(e ->
-                frame.refresh(cardName,
+        JButton refreshBtn = successBtn("Refresh");
+        refreshBtn.addActionListener(e
+                -> frame.refresh(cardName,
                         () -> accountListPanel(
                                 frame, title, roles, cardName)));
 
-        JButton backBtn = new JButton("Back");
-        backBtn.addActionListener(e ->
-                frame.showPanel("AdminHome"));
+        JButton backBtn = ghostBtn("← Back");
+        backBtn.addActionListener(e -> frame.showPanel("AdminHome"));
 
-        JPanel searchBar = new JPanel(
-                new FlowLayout(FlowLayout.CENTER, 10, 10));
+        JPanel filterBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        filterBar.setOpaque(false);
+        filterBar.add(formLabel("Status"));
+        filterBar.add(statusBox);
+        filterBar.add(formLabel("Filter by"));
+        filterBar.add(columnBox);
+        filterBar.add(searchField);
+        filterBar.add(searchBtn);
+        filterBar.add(resetBtn);
 
-        searchBar.add(backBtn);
-        searchBar.add(new JLabel("Status:"));
-        searchBar.add(statusBox);
-        searchBar.add(new JLabel("Filter By:"));
-        searchBar.add(columnBox);
-        searchBar.add(searchField);
-        searchBar.add(searchBtn);
-        searchBar.add(resetBtn);
-        searchBar.add(addBtn);
-        searchBar.add(refreshBtn);
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        actions.setOpaque(false);
+        actions.add(backBtn);
+        actions.add(refreshBtn);
+        actions.add(addBtn);
 
-        panel.add(searchBar, BorderLayout.NORTH);
-        panel.add(new JScrollPane(table), BorderLayout.CENTER);
+        JPanel topBar = new JPanel(new BorderLayout(0, 12));
+        topBar.setOpaque(false);
+        topBar.add(sectionHeader(title,
+                "View and manage " + noun
+                + " accounts (double-click a row to edit)"),
+                BorderLayout.NORTH);
+
+        JPanel bar = new JPanel(new BorderLayout(10, 0));
+        bar.setOpaque(false);
+        bar.add(filterBar, BorderLayout.CENTER);
+        bar.add(actions, BorderLayout.EAST);
+        topBar.add(bar, BorderLayout.SOUTH);
+
+        JPanel page = pagePanel();
+        page.add(topBar, BorderLayout.NORTH);
+        page.add(scroll(table), BorderLayout.CENTER);
 
         applyFilter.run();
 
-        return panel;
+        return page;
     }
 
-    // LOAD ACCOUNTS
-
+    // ===================== LOAD ACCOUNTS =====================
     private Object[][] loadAccounts(String[] roles) {
 
         List<Object[]> rows = new ArrayList<>();
 
         try {
+
+            Map<String, String> names = userNames();
 
             for (String line : readLines(USER_FILE)) {
 
@@ -476,7 +665,7 @@ public class Administrator extends User {
                     a[1],
                     a[2],
                     a[4],
-                    nameOf(a[6]),
+                    names.getOrDefault(a[6], "-"),
                     "true".equalsIgnoreCase(a[7].trim())
                     ? "Active" : "Deactivated"
                 });
@@ -490,77 +679,88 @@ public class Administrator extends User {
         return rows.toArray(new Object[0][]);
     }
 
-    // CREATE ACCOUNT 
-
+    // ===================== CREATE ACCOUNT =====================
     private JPanel createAccountPanel(
             MainFrame frame, String[] roles, String backCard) {
+
+        final boolean isStaff = roles.length > 1;
 
         JTextField username = new JTextField(15);
         JPasswordField password = new JPasswordField(15);
         JTextField email = new JTextField(15);
         JTextField phone = new JTextField(15);
-
-        JTextField role = new JTextField(15);
         JTextField modifiedBy = new JTextField(userName, 15);
+
+        // Staff: administrator can pick any staff role. Student: fixed.
+        JComboBox<String> roleBox = new JComboBox<>(roles);
+        roleBox.setEnabled(isStaff);
 
         JComboBox<String> status = new JComboBox<>(
                 new String[]{"Active", "Deactivated"});
 
-        role.setText(roles[0]);
-        role.setEditable(false);
         modifiedBy.setEditable(false);
 
-        JPanel form = new JPanel(new GridLayout(8, 2, 8, 8));
-        form.setBorder(BorderFactory.createEmptyBorder(
-                20, 40, 20, 40));
+        styleField(username);
+        styleField(password);
+        styleField(email);
+        styleField(phone);
+        styleField(modifiedBy);
+        styleCombo(roleBox);
+        styleCombo(status);
 
-        addField(form, "Username:", username);
-        addField(form, "Password:", password);
-
-        form.add(new JLabel(""));
         JCheckBox showPassword = new JCheckBox("Show password");
+        styleCheck(showPassword);
+        showPassword.addActionListener(e
+                -> password.setEchoChar(
+                        showPassword.isSelected() ? (char) 0 : '•'));
 
-        showPassword.addActionListener(e ->
-                password.setEchoChar(
-                        showPassword.isSelected()
-                        ? (char) 0 : '•'));
+        JPanel form = buildForm(new JComponent[][]{
+            {formLabel("Username"), username},
+            {formLabel("Password"), password},
+            {null, showPassword},
+            {formLabel("Email"), email},
+            {formLabel("Role"), roleBox},
+            {formLabel("Phone No"), phone},
+            {formLabel("Modified By"), modifiedBy},
+            {formLabel("Status"), status}
+        });
 
-        form.add(showPassword);
+        JButton createBtn = primaryBtn("Create");
+        JButton backBtn = ghostBtn("Back");
 
-        addField(form, "Email:", email);
-        addField(form, "Role:", role);
-        addField(form, "Phone No:", phone);
-        addField(form, "Modified By:", modifiedBy);
-        addField(form, "Status:", status);
-
-        JLabel heading = new JLabel(
-                "Create Account", SwingConstants.CENTER);
-
-        heading.setFont(new Font("Segoe UI", Font.BOLD, 22));
-
-        JButton createBtn = new JButton("Create");
-        JButton backBtn = new JButton("Back");
-
-        JPanel buttons = new JPanel(
-                new FlowLayout(FlowLayout.CENTER, 10, 10));
-
-        buttons.add(createBtn);
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        buttons.setOpaque(false);
         buttons.add(backBtn);
+        buttons.add(createBtn);
 
-        JPanel panel = new JPanel(new BorderLayout());
+        JPanel cardBox = card(new BorderLayout(0, 20));
+        cardBox.add(sectionHeader(
+                isStaff ? "Create Staff Account" : "Create Student Account",
+                "Add a new " + (isStaff ? "staff" : "student") + " account"),
+                BorderLayout.NORTH);
+        cardBox.add(formScroll(form), BorderLayout.CENTER);
 
-        panel.add(heading, BorderLayout.NORTH);
-        panel.add(form, BorderLayout.CENTER);
-        panel.add(buttons, BorderLayout.SOUTH);
+        JPanel page = pagePanel();
+        page.add(cardBox, BorderLayout.CENTER);
+        page.add(buttons, BorderLayout.SOUTH);
 
         createBtn.addActionListener(e -> {
 
-            String u = username.getText().trim();
+            String u = clean(username.getText());
             String p = new String(password.getPassword());
-            String em = email.getText().trim();
-            String ph = phone.getText().trim();
+            String em = clean(email.getText());
+            String ph = clean(phone.getText());
 
-            if (!validAccount(panel, u, p, em, ph, true)) {
+            if (!validAccount(page, u, em, ph)) {
+                return;
+            }
+
+            if (p.isEmpty()) {
+                error(page, "Password is required.");
+                return;
+            }
+
+            if (!validPassword(page, p)) {
                 return;
             }
 
@@ -569,20 +769,20 @@ public class Administrator extends User {
                 List<String> lines = readLines(USER_FILE);
 
                 if (duplicate(lines, u, em, null)) {
-                    error(panel,
-                            "Username or email already exists.");
+                    error(page, "Username or email already exists.");
                     return;
                 }
 
                 String id = nextUserId(lines);
+                String chosenRole = (String) roleBox.getSelectedItem();
 
                 lines.add(String.join("|",
                         id,
-                        clean(u),
-                        clean(em),
+                        u,
+                        em,
                         DigestUtils.md5Hex(p),
-                        clean(ph),
-                        roles[0],
+                        ph,
+                        chosenRole,
                         userID,
                         "Active".equals(status.getSelectedItem())
                         ? "true" : "false"
@@ -590,7 +790,7 @@ public class Administrator extends User {
 
                 writeLines(USER_FILE, lines);
 
-                success(panel, "Account created successfully.");
+                success(page, "Account created successfully.");
 
                 frame.refresh(backCard,
                         () -> accountListPanel(
@@ -601,18 +801,16 @@ public class Administrator extends User {
                                 backCard));
 
             } catch (Exception ex) {
-                error(panel, ex.getMessage());
+                error(page, ex.getMessage());
             }
         });
 
-        backBtn.addActionListener(e ->
-                frame.showPanel(backCard));
+        backBtn.addActionListener(e -> frame.showPanel(backCard));
 
-        return panel;
+        return page;
     }
 
-    // EDIT ACCOUNT 
-
+    // ===================== EDIT ACCOUNT =====================
     private JPanel editAccountPanel(
             MainFrame frame,
             String uid,
@@ -629,6 +827,7 @@ public class Administrator extends User {
         }
 
         String[] parts = details.split("\\|", -1);
+        final boolean isStaff = roles.length > 1;
 
         JTextField uidInput = new JTextField(parts[0], 15);
         JTextField username = new JTextField(parts[1], 15);
@@ -642,7 +841,7 @@ public class Administrator extends User {
                 new String[]{"Active", "Deactivated"});
 
         status.setSelectedItem(
-                "true".equalsIgnoreCase(parts[7])
+                "true".equalsIgnoreCase(parts[7].trim())
                 ? "Active" : "Deactivated");
 
         uidInput.setEditable(false);
@@ -650,46 +849,61 @@ public class Administrator extends User {
         modifiedBy.setEditable(false);
         password.setEditable(false);
 
-        JPanel form = new JPanel(new GridLayout(8, 2, 8, 8));
-        form.setBorder(BorderFactory.createEmptyBorder(
-                20, 40, 20, 40));
+        styleField(uidInput);
+        styleField(username);
+        styleField(password);
+        styleField(email);
+        styleField(role);
+        styleField(phone);
+        styleField(modifiedBy);
+        styleCombo(status);
 
-        addField(form, "User ID:", uidInput);
-        addField(form, "Username:", username);
-        addField(form, "Password:", password);
-        addField(form, "Email:", email);
-        addField(form, "Role:", role);
-        addField(form, "Phone No:", phone);
-        addField(form, "Modified By:", modifiedBy);
-        addField(form, "Status:", status);
+        JButton changePassBtn = ghostBtn("Change Password");
+        changePassBtn.addActionListener(e -> resetPasswordDialog(frame, uid));
 
-        JLabel heading = new JLabel(
-                "Edit Account", SwingConstants.CENTER);
+        JPanel passRow = new JPanel(new BorderLayout(8, 0));
+        passRow.setOpaque(false);
+        passRow.add(password, BorderLayout.CENTER);
+        passRow.add(changePassBtn, BorderLayout.EAST);
 
-        heading.setFont(new Font("Segoe UI", Font.BOLD, 22));
+        JPanel form = buildForm(new JComponent[][]{
+            {formLabel("User ID"), uidInput},
+            {formLabel("Username"), username},
+            {formLabel("Password"), passRow},
+            {formLabel("Email"), email},
+            {formLabel("Role"), role},
+            {formLabel("Phone No"), phone},
+            {formLabel("Modified By"), modifiedBy},
+            {formLabel("Status"), status}
+        });
 
-        JButton editBtn = new JButton("Edit");
-        JButton backBtn = new JButton("Back");
+        JButton editBtn = primaryBtn("Save Changes");
+        JButton backBtn = ghostBtn("Back");
 
-        JPanel buttons = new JPanel(
-                new FlowLayout(FlowLayout.CENTER, 10, 10));
-
-        buttons.add(editBtn);
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        buttons.setOpaque(false);
         buttons.add(backBtn);
+        buttons.add(editBtn);
 
-        JPanel panel = new JPanel(new BorderLayout());
+        JPanel cardBox = card(new BorderLayout(0, 20));
+        cardBox.add(sectionHeader(
+                isStaff ? "Edit Staff Account" : "Edit Student Account",
+                "Update account details"),
+                BorderLayout.NORTH);
+        cardBox.add(formScroll(form), BorderLayout.CENTER);
 
-        panel.add(heading, BorderLayout.NORTH);
-        panel.add(form, BorderLayout.CENTER);
-        panel.add(buttons, BorderLayout.SOUTH);
+        JPanel page = pagePanel();
+        page.add(cardBox, BorderLayout.CENTER);
+        page.add(buttons, BorderLayout.SOUTH);
 
         editBtn.addActionListener(e -> {
 
-            String u = username.getText().trim();
-            String em = email.getText().trim();
-            String ph = phone.getText().trim();
+            String u = clean(username.getText());
+            String em = clean(email.getText());
+            String ph = clean(phone.getText());
 
-            if (!validAccount(panel, u, "", em, ph, false)) {
+
+            if (!validAccount(page, u, em, ph)) {
                 return;
             }
 
@@ -698,8 +912,7 @@ public class Administrator extends User {
                 List<String> lines = readLines(USER_FILE);
 
                 if (duplicate(lines, u, em, uid)) {
-                    error(panel,
-                            "Username or email already exists.");
+                    error(page, "Username or email already exists.");
                     return;
                 }
 
@@ -713,13 +926,12 @@ public class Administrator extends User {
                             && a[0].equals(uid)
                             && Arrays.asList(roles).contains(a[5])) {
 
-                        a[1] = clean(u);
-                        a[2] = clean(em);
-                        a[4] = clean(ph);
+                        a[1] = u;
+                        a[2] = em;
+                        a[4] = ph;
                         a[6] = userID;
 
-                        a[7] = "Active".equals(
-                                status.getSelectedItem())
+                        a[7] = "Active".equals(status.getSelectedItem())
                                 ? "true" : "false";
 
                         lines.set(i, String.join("|", a));
@@ -730,13 +942,13 @@ public class Administrator extends User {
                 }
 
                 if (!updated) {
-                    error(panel, "Account could not be updated.");
+                    error(page, "Account could not be updated.");
                     return;
                 }
 
                 writeLines(USER_FILE, lines);
 
-                success(panel, "Account updated successfully.");
+                success(page, "Account updated successfully.");
 
                 frame.refresh(backCard,
                         () -> accountListPanel(
@@ -747,26 +959,249 @@ public class Administrator extends User {
                                 backCard));
 
             } catch (Exception ex) {
-                error(panel, ex.getMessage());
+                error(page, ex.getMessage());
             }
         });
 
-        backBtn.addActionListener(e ->
-                frame.showPanel(backCard));
+        backBtn.addActionListener(e -> frame.showPanel(backCard));
 
-        return panel;
+        return page;
     }
 
-    // PAYMENT HISTORY
-    
+    // ===================== RESET PASSWORD DIALOG (same as Manager) =====================
+    private JDialog resetPasswordDialog(MainFrame mainFrame, String targetUid) {
+        JDialog frame = new JDialog(mainFrame, "Reset Password",
+                Dialog.ModalityType.APPLICATION_MODAL);
+        frame.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+        frame.setSize(420, 340);
+        frame.setLocationRelativeTo(mainFrame);
+
+        JPanel content = new JPanel(new BorderLayout());
+        content.setBackground(BG_PAGE);
+        content.setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
+
+        CardLayout cards = new CardLayout();
+        JPanel container = new JPanel(cards);
+        container.setOpaque(false);
+
+        JPanel step1Card = card(new GridBagLayout());
+        GridBagConstraints g = new GridBagConstraints();
+        g.insets = new Insets(6, 6, 6, 6);
+        g.fill = GridBagConstraints.HORIZONTAL;
+        g.gridx = 0;
+        g.gridy = 0;
+        g.gridwidth = 2;
+
+        JLabel step1Title = titleLabel("Verify Password");
+        step1Title.setFont(FONT_BOLD.deriveFont(16f));
+        step1Card.add(step1Title, g);
+
+        g.gridy = 1;
+        step1Card.add(formLabel("Enter your administrator account password:"), g);
+
+        JPasswordField currentPass = new JPasswordField(20);
+        styleField(currentPass);
+        g.gridy = 2;
+        step1Card.add(currentPass, g);
+
+        JButton verifyBtn = primaryBtn("Verify");
+        JButton cancelBtn1 = ghostBtn("Cancel");
+        JPanel step1Buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        step1Buttons.setOpaque(false);
+        step1Buttons.add(cancelBtn1);
+        step1Buttons.add(verifyBtn);
+        g.gridy = 3;
+        step1Card.add(step1Buttons, g);
+
+        JPanel step2Card = card(new GridBagLayout());
+        GridBagConstraints g2 = new GridBagConstraints();
+        g2.insets = new Insets(6, 6, 6, 6);
+        g2.fill = GridBagConstraints.HORIZONTAL;
+        g2.gridx = 0;
+        g2.gridy = 0;
+        g2.gridwidth = 2;
+
+        JLabel step2Title = titleLabel("New Password");
+        step2Title.setFont(FONT_BOLD.deriveFont(16f));
+        step2Card.add(step2Title, g2);
+
+        g2.gridy = 1;
+        step2Card.add(formLabel("New password:"), g2);
+        JPasswordField newPass = new JPasswordField(20);
+        styleField(newPass);
+        g2.gridy = 2;
+        step2Card.add(newPass, g2);
+
+        g2.gridy = 3;
+        step2Card.add(formLabel("Confirm new password:"), g2);
+        JPasswordField confirmPass = new JPasswordField(20);
+        styleField(confirmPass);
+        g2.gridy = 4;
+        step2Card.add(confirmPass, g2);
+
+        JCheckBox showPassword = new JCheckBox("Show password");
+        styleCheck(showPassword);
+        showPassword.addActionListener(e -> {
+            char echo = showPassword.isSelected() ? (char) 0 : '\u2022';
+            newPass.setEchoChar(echo);
+            confirmPass.setEchoChar(echo);
+        });
+        g2.gridy = 5;
+        step2Card.add(showPassword, g2);
+
+        JButton saveBtn = primaryBtn("Save");
+        JButton cancelBtn2 = ghostBtn("Cancel");
+        JPanel step2Buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        step2Buttons.setOpaque(false);
+        step2Buttons.add(cancelBtn2);
+        step2Buttons.add(saveBtn);
+        g2.gridy = 6;
+        step2Card.add(step2Buttons, g2);
+
+        verifyBtn.addActionListener(e -> {
+            String entered = new String(currentPass.getPassword());
+            if (entered.isEmpty()) {
+                JOptionPane.showMessageDialog(frame,
+                        "Password should not be blank!",
+                        "Validation", JOptionPane.WARNING_MESSAGE);
+                currentPass.requestFocus();
+                return;
+            }
+            if (!passwordMatches(entered)) {
+                JOptionPane.showMessageDialog(frame,
+                        "Incorrect password. Try again.",
+                        "Validation", JOptionPane.WARNING_MESSAGE);
+                currentPass.setText("");
+                currentPass.requestFocus();
+                return;
+            }
+            cards.show(container, "STEP2");
+            newPass.requestFocus();
+        });
+
+        saveBtn.addActionListener(e -> {
+            String np = new String(newPass.getPassword());
+            String cp = new String(confirmPass.getPassword());
+            if (!np.matches(PASSWORD_REGEX)) {
+                JOptionPane.showMessageDialog(frame,
+                        "New password must be at least 8 characters and contain\n"
+                        + "an uppercase letter, a lowercase letter, and a digit.",
+                        "Validation", JOptionPane.WARNING_MESSAGE);
+                newPass.requestFocus();
+                return;
+            }
+            if (!np.equals(cp)) {
+                JOptionPane.showMessageDialog(frame,
+                        "Passwords do not match.",
+                        "Validation", JOptionPane.WARNING_MESSAGE);
+                confirmPass.setText("");
+                confirmPass.requestFocus();
+                return;
+            }
+            try {
+                boolean ok = updatePasswordInFile(targetUid, DigestUtils.md5Hex(np));
+                if (ok) {
+                    JOptionPane.showMessageDialog(frame,
+                            "Password updated successfully.",
+                            "Success", JOptionPane.INFORMATION_MESSAGE);
+                    frame.dispose();
+                } else {
+                    JOptionPane.showMessageDialog(frame,
+                            "Could not find the account in users.txt.",
+                            "Error", JOptionPane.ERROR_MESSAGE);
+                }
+            } catch (IOException ex) {
+                JOptionPane.showMessageDialog(frame,
+                        "Failed to save password: " + ex.getMessage(),
+                        "Error", JOptionPane.ERROR_MESSAGE);
+            }
+        });
+
+        cancelBtn1.addActionListener(e -> frame.dispose());
+        cancelBtn2.addActionListener(e -> frame.dispose());
+
+        container.add(step1Card, "STEP1");
+        container.add(step2Card, "STEP2");
+        cards.show(container, "STEP1");
+
+        content.add(container, BorderLayout.CENTER);
+        frame.setContentPane(content);
+        frame.setVisible(true);
+        return frame;
+    }
+
+    /** Checks the entered password against the logged-in administrator's
+     *  record read directly from users.txt (not a cached field). */
+    private boolean passwordMatches(String entered) {
+
+        String stored = null;
+
+        try {
+            for (String line : readLines(USER_FILE)) {
+
+                String[] a = line.split("\\|", -1);
+
+                if (a.length >= 8 && a[0].trim().equals(userID.trim())) {
+                    stored = a[3].trim();
+                    break;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+
+        if (stored == null || stored.isEmpty()) {
+            stored = userPassword == null ? null : userPassword.trim();
+        }
+
+        if (stored == null) {
+            return false;
+        }
+
+        return stored.equalsIgnoreCase(DigestUtils.md5Hex(entered));
+    }
+
+    private boolean updatePasswordInFile(String uid, String newPassword) throws IOException {
+        Path source = Path.of(USER_FILE);
+        Path temp = Path.of(USER_FILE + ".tmp");
+        List<String> lines = Files.readAllLines(source);
+        boolean found = false;
+        try (BufferedWriter w = Files.newBufferedWriter(temp,
+                StandardOpenOption.CREATE,
+                StandardOpenOption.TRUNCATE_EXISTING)) {
+            for (String line : lines) {
+                if (line.isBlank()) {
+                    continue;
+                }
+                String[] p = line.split("\\|", -1);
+                if (p.length >= 8 && p[0].trim().equals(uid)) {
+                    p[3] = newPassword;
+                    w.write(String.join("|", p));
+                    found = true;
+                } else {
+                    w.write(line);
+                }
+                w.newLine();
+            }
+        }
+        if (found) {
+            Files.move(temp, source, StandardCopyOption.REPLACE_EXISTING);
+        } else {
+            Files.deleteIfExists(temp);
+        }
+        return found;
+    }
+
+    private JScrollPane formScroll(JPanel form) {
+        JScrollPane s = new JScrollPane(form);
+        s.setBorder(null);
+        s.getViewport().setBackground(CARD_BG);
+        s.getVerticalScrollBar().setUnitIncrement(16);
+        return s;
+    }
+
+    // ===================== PAYMENT HISTORY =====================
     public JPanel createPaymentPanel(MainFrame frame) {
 
-        // Main page
-        JPanel panel = new JPanel(new BorderLayout(0, 15));
-        panel.setBackground(new Color(245, 247, 250));
-        panel.setBorder(BorderFactory.createEmptyBorder(30, 40, 30, 40));
-
-        // Table columns
         String[] columns = {
             "Transaction ID", "User ID", "Name",
             "Date / Time", "Amount", "Description"
@@ -779,7 +1214,7 @@ public class Administrator extends User {
             }
         };
 
-        // Table with full-row transaction colours
+        // Full-row transaction colours (green = top up, red = payment)
         JTable table = new JTable(model) {
 
             @Override
@@ -788,53 +1223,26 @@ public class Administrator extends User {
 
                 Component c = super.prepareRenderer(renderer, row, column);
 
-                if (isRowSelected(row)) {
-                    c.setBackground(new Color(219, 234, 254));
-                    c.setForeground(new Color(30, 41, 59));
-                } else {
+                if (!isRowSelected(row)) {
                     int modelRow = convertRowIndexToModel(row);
                     Object amountValue = getModel().getValueAt(modelRow, 4);
 
                     String amount = amountValue == null
                             ? "" : amountValue.toString().trim();
 
-                    if (amount.startsWith("+")) {
-                        // Top Up: entire row light green
-                        c.setBackground(new Color(220, 255, 220));
-                    } else {
-                        // Payment: entire row light red
-                        c.setBackground(new Color(255, 225, 225));
-                    }
-
-                    c.setForeground(new Color(30, 41, 59));
+                    c.setBackground(amount.startsWith("+")
+                            ? SOFT_GREEN : SOFT_RED);
+                    c.setForeground(TEXT_MAIN);
                 }
 
                 return c;
             }
         };
 
-        table.setFont(new Font("Segoe UI", Font.PLAIN, 13));
-        table.setRowHeight(32);
+        styleTable(table);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        table.setShowGrid(true);
-        table.setGridColor(new Color(226, 232, 240));
-        table.setIntercellSpacing(new Dimension(1, 1));
-        table.setFillsViewportHeight(true);
-        table.setBackground(Color.WHITE);
-        table.setForeground(new Color(30, 41, 59));
-        table.setSelectionBackground(new Color(219, 234, 254));
-        table.setSelectionForeground(new Color(30, 41, 59));
         table.setAutoCreateRowSorter(true);
 
-        // Table header
-        JTableHeader tableHeader = table.getTableHeader();
-        tableHeader.setFont(new Font("Segoe UI", Font.BOLD, 13));
-        tableHeader.setBackground(new Color(30, 41, 59));
-        tableHeader.setForeground(Color.WHITE);
-        tableHeader.setPreferredSize(new Dimension(0, 38));
-        tableHeader.setReorderingAllowed(false);
-
-        // Column widths
         table.getColumnModel().getColumn(0).setPreferredWidth(120);
         table.getColumnModel().getColumn(1).setPreferredWidth(90);
         table.getColumnModel().getColumn(2).setPreferredWidth(130);
@@ -842,85 +1250,62 @@ public class Administrator extends User {
         table.getColumnModel().getColumn(4).setPreferredWidth(100);
         table.getColumnModel().getColumn(5).setPreferredWidth(200);
 
-        // Search field
-        JTextField search = new JTextField(18);
-        search.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        // ---- Filters ----
+        JTextField search = new JTextField(20);
+        styleField(search);
 
-        // Transaction type filter
         JComboBox<String> type = new JComboBox<>(
                 new String[]{"All", "Top Up", "Payment"});
-        type.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        styleCombo(type);
 
-        // Buttons
-        JButton find = new JButton("Search");
-        JButton reset = new JButton("Reset");
-        JButton back = new JButton("Back");
+        JButton find = primaryBtn("Search");
+        JButton reset = ghostBtn("Reset");
+        JButton back = ghostBtn("← Back");
 
-        stylePaymentButton(find, new Color(37, 99, 235), Color.WHITE);
-        stylePaymentButton(reset, new Color(220, 53, 69), Color.WHITE);
-        stylePaymentButton(back, Color.WHITE, new Color(30, 41, 59));
+        JPanel filterBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        filterBar.setOpaque(false);
+        filterBar.add(formLabel("Type"));
+        filterBar.add(type);
+        filterBar.add(formLabel("Search"));
+        filterBar.add(search);
+        filterBar.add(find);
+        filterBar.add(reset);
 
-        // Search bar
-        JPanel north = new JPanel(
-                new FlowLayout(FlowLayout.LEFT, 10, 10));
-        north.setBackground(new Color(245, 247, 250));
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        actions.setOpaque(false);
+        actions.add(back);
 
-        north.add(new JLabel("Search:"));
-        north.add(search);
-        north.add(new JLabel("Type:"));
-        north.add(type);
-        north.add(find);
-        north.add(reset);
-        north.add(back);
+        JPanel bar = new JPanel(new BorderLayout(10, 0));
+        bar.setOpaque(false);
+        bar.add(filterBar, BorderLayout.CENTER);
+        bar.add(actions, BorderLayout.EAST);
 
-        // Page heading
-        JLabel heading = new JLabel("Payment History");
-        heading.setFont(new Font("Segoe UI", Font.BOLD, 26));
-        heading.setForeground(new Color(30, 41, 59));
-
-        JLabel subtitle = new JLabel(
-                "View and search all transaction records");
-        subtitle.setFont(new Font("Segoe UI", Font.PLAIN, 14));
-        subtitle.setForeground(new Color(100, 116, 139));
-
-        JPanel titleBlock = new JPanel();
-        titleBlock.setOpaque(false);
-        titleBlock.setLayout(new BoxLayout(titleBlock, BoxLayout.Y_AXIS));
-        titleBlock.add(heading);
-        titleBlock.add(Box.createVerticalStrut(4));
-        titleBlock.add(subtitle);
-
-        JPanel top = new JPanel(new BorderLayout(0, 15));
+        JPanel top = new JPanel(new BorderLayout(0, 12));
         top.setOpaque(false);
-        top.add(titleBlock, BorderLayout.NORTH);
-        top.add(north, BorderLayout.SOUTH);
+        top.add(sectionHeader("Payment History",
+                "View and search all transaction records"),
+                BorderLayout.NORTH);
+        top.add(bar, BorderLayout.SOUTH);
 
-        // Table scroll pane
-        JScrollPane scrollPane = new JScrollPane(table);
-        scrollPane.setBorder(BorderFactory.createLineBorder(
-                new Color(226, 232, 240)));
-        scrollPane.getViewport().setBackground(Color.WHITE);
-
-        // Summary
+        // ---- Summary ----
         JLabel summary = new JLabel(" ");
-        summary.setFont(new Font("Segoe UI", Font.BOLD, 13));
-        summary.setForeground(new Color(30, 41, 59));
+        summary.setFont(FONT_BOLD);
+        summary.setForeground(TEXT_MAIN);
 
         JLabel readOnly = new JLabel("(Read Only)");
-        readOnly.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        readOnly.setForeground(new Color(100, 116, 139));
+        readOnly.setFont(FONT_LABEL);
+        readOnly.setForeground(TEXT_MUTED);
 
-        JPanel bottom = new JPanel(
-                new FlowLayout(FlowLayout.LEFT, 10, 8));
+        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         bottom.setOpaque(false);
         bottom.add(summary);
         bottom.add(readOnly);
 
-        // Back button action
-        back.addActionListener(e ->
-                frame.showPanel("AdminHome"));
+        back.addActionListener(e -> frame.showPanel("AdminHome"));
 
-        // Load and filter payment records
+        JPanel page = pagePanel();
+
+        // ---- Load and filter payment records ----
         Runnable refresh = () -> {
 
             model.setRowCount(0);
@@ -931,6 +1316,10 @@ public class Administrator extends User {
             String q = search.getText().trim().toLowerCase();
 
             try {
+
+                Map<String, String> names = userNames();
+                Map<String, String> classNames = classNames();
+
                 for (String line : readLines(PAYMENT_FILE)) {
 
                     if (line.isBlank()) {
@@ -951,18 +1340,18 @@ public class Administrator extends User {
                     String[] row = {
                         a[0].trim(),
                         a[1].trim(),
-                        nameOf(a[1].trim()),
+                        names.getOrDefault(a[1].trim(), "-"),
                         a[2].trim(),
                         amount,
-                        a[4].trim()
+                        describePayment(a[4].trim(), classNames)
                     };
 
                     boolean matchesText = q.isEmpty()
                             || String.join(" ", row)
                                     .toLowerCase().contains(q);
 
-                    boolean matchesType =
-                            "All".equals(type.getSelectedItem())
+                    boolean matchesType
+                            = "All".equals(type.getSelectedItem())
                             || kind.equals(type.getSelectedItem());
 
                     if (!(matchesText && matchesType)) {
@@ -981,7 +1370,7 @@ public class Administrator extends User {
                 }
 
             } catch (Exception ex) {
-                error(panel, ex.getMessage());
+                error(page, ex.getMessage());
             }
 
             summary.setText(String.format(
@@ -992,7 +1381,6 @@ public class Administrator extends User {
             table.repaint();
         };
 
-        // Button actions
         find.addActionListener(e -> refresh.run());
         search.addActionListener(e -> refresh.run());
         type.addActionListener(e -> refresh.run());
@@ -1003,26 +1391,16 @@ public class Administrator extends User {
             refresh.run();
         });
 
-        // Add components
-        panel.add(top, BorderLayout.NORTH);
-        panel.add(scrollPane, BorderLayout.CENTER);
-        panel.add(bottom, BorderLayout.SOUTH);
+        page.add(top, BorderLayout.NORTH);
+        page.add(scroll(table), BorderLayout.CENTER);
+        page.add(bottom, BorderLayout.SOUTH);
 
         refresh.run();
 
-        return panel;
+        return page;
     }
 
-
-    // HELPERS
-
-    private static void addField(
-            JPanel panel, String label, JComponent field) {
-
-        panel.add(new JLabel(label));
-        panel.add(field);
-    }
-
+    // ===================== HELPERS =====================
     private String findUser(String uid) {
 
         try {
@@ -1043,7 +1421,10 @@ public class Administrator extends User {
         return null;
     }
 
-    private String nameOf(String uid) {
+    /** Reads users.txt once and returns userID -> username. */
+    private Map<String, String> userNames() {
+
+        Map<String, String> map = new HashMap<>();
 
         try {
 
@@ -1051,15 +1432,78 @@ public class Administrator extends User {
 
                 String[] a = line.split("\\|", -1);
 
-                if (a.length >= 2 && a[0].equals(uid)) {
-                    return a[1];
+                if (a.length >= 2) {
+                    map.put(a[0], a[1]);
                 }
             }
 
         } catch (Exception ignored) {
         }
 
-        return "-";
+        return map;
+    }
+
+    /** Reads schedules.txt once and returns normalized classID -> class name. */
+    private Map<String, String> classNames() {
+
+        Map<String, String> map = new HashMap<>();
+
+        try {
+
+            for (String line : readLines(SCHEDULE_FILE)) {
+
+                if (line.isBlank()) {
+                    continue;
+                }
+
+                String[] a = line.split("\\|", -1);
+
+                if (a.length < 10) {
+                    continue;
+                }
+
+                map.put(normalizeClassID(a[0].trim()), a[1].trim());
+            }
+
+        } catch (Exception ignored) {
+        }
+
+        return map;
+    }
+
+    /** Replaces a class ID inside brackets, e.g. "(C000004)", with the class name. */
+    private String describePayment(String description, Map<String, String> classNames) {
+
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("\\(([^)]*)\\)").matcher(description);
+
+        StringBuffer out = new StringBuffer();
+
+        while (m.find()) {
+
+            String inner = m.group(1).trim();
+            String name = inner.matches("[A-Za-z]*\\d+")
+                    ? classNames.get(normalizeClassID(inner)) : null;
+
+            m.appendReplacement(out, java.util.regex.Matcher.quoteReplacement(
+                    name == null ? m.group() : "(" + name + ")"));
+        }
+
+        m.appendTail(out);
+
+        return out.toString();
+    }
+
+    private static String normalizeClassID(String id) {
+
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("[A-Za-z]*(\\d+)").matcher(id.trim());
+
+        if (!m.find()) {
+            return id.trim().toUpperCase();
+        }
+
+        return "C" + Integer.parseInt(m.group(1));
     }
 
     private static double parseAmount(String s) {
@@ -1101,20 +1545,15 @@ public class Administrator extends User {
                 "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
     }
 
+    /** Validates username, email and phone (password is validated separately). */
     private boolean validAccount(
             Component parent,
             String username,
-            String password,
             String email,
-            String phone,
-            boolean requirePassword) {
+            String phone) {
 
-        if (username.isEmpty() || email.isEmpty()
-                || phone.isEmpty()
-                || (requirePassword && password.isEmpty())) {
-
-            error(parent,
-                    "Username, email, phone and password are required.");
+        if (username.isEmpty() || email.isEmpty() || phone.isEmpty()) {
+            error(parent, "Username, email and phone are required.");
             return false;
         }
 
@@ -1128,12 +1567,15 @@ public class Administrator extends User {
             return false;
         }
 
-        if ((requirePassword || !password.isEmpty())
-                && !password.matches(
-                        "^(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9]).{8,}$")) {
+        return true;
+    }
 
+    private boolean validPassword(Component parent, String password) {
+
+        if (!password.matches(PASSWORD_REGEX)) {
             error(parent,
-                    "Password must be at least 8 characters and include uppercase, lowercase and a digit.");
+                    "Password must be at least 8 characters and contain\n"
+                    + "an uppercase letter, a lowercase letter and a digit.");
             return false;
         }
 
@@ -1184,7 +1626,7 @@ public class Administrator extends User {
 
     private static void error(Component parent, String message) {
         JOptionPane.showMessageDialog(
-                parent, message, "Notice",
+                parent, message, "Validation Error",
                 JOptionPane.WARNING_MESSAGE);
     }
 
