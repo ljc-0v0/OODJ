@@ -1,146 +1,177 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JFrame.java to edit this template
- */
 package com.mycompany.group28assignment;
-import javax.swing.JOptionPane;
 
-/**
- *
- * @author user
- */
+import java.awt.*;
+import java.awt.event.*;
+import javax.swing.*;
+
 public class mainStudent extends javax.swing.JFrame {
+
+    // ===================== MODERN UI CONSTANTS (same as MainFrame) =====================
+    private static final Color BG_PAGE = new Color(245, 247, 250);
+    private static final Color CARD_BG = Color.WHITE;
+    private static final Color BORDER_CLR = new Color(226, 232, 240);
+    private static final Color TEXT_MAIN = new Color(30, 41, 59);
+    private static final Color TEXT_MUTED = new Color(100, 116, 139);
+    private static final Color ACCENT = new Color(37, 99, 235);
+
     private Student currentStudent;
-  
-    private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(mainStudent.class.getName());
+    private JLabel subtitleLabel;
 
-  public mainStudent(Student student) {
-    initComponents();
+    private static final java.util.logging.Logger logger =
+            java.util.logging.Logger.getLogger(mainStudent.class.getName());
 
-    this.currentStudent = student;
+    public mainStudent(Student student) {
+        initComponents();
+        this.currentStudent = student;
+        Namelabel.setText("Student Dashboard");
+        if (subtitleLabel != null && student != null) {
+            subtitleLabel.setText("Welcome, " + student.getUserName());
+        }
+        setSize(1280, 860);
+        setLocationRelativeTo(null);
+    }
 
-    Namelabel.setText("Welcome, " + student.getUserName());
-// Inside mainStudent(Student student) constructor:
-    btnPaymentHistory.addActionListener(e -> openPaymentHistory());
-    // Rate instructor 按钮：打开评分页面
-   btnrateinstructor.addActionListener(e -> {
-        InstructorRating page = new InstructorRating(this, currentStudent.getStudentID());
-        page.setLocationRelativeTo(null);
-        page.setVisible(true);
-        this.setVisible(false);   // Back or X on the rating page shows it again
-    });
-}
-    
-    @SuppressWarnings("unchecked")
-    // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
+    // ===================== UI HELPERS (same as MainFrame) =====================
+    private void styleCardButton(JButton btn) {
+        btn.setLayout(new BorderLayout());
+        btn.setBackground(CARD_BG);
+        btn.setForeground(TEXT_MAIN);
+        btn.setFocusPainted(false);
+        btn.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(BORDER_CLR, 1, true),
+                BorderFactory.createEmptyBorder(38, 24, 38, 24)));
+        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        btn.setFont(new Font("Segoe UI", Font.BOLD, 16));
+
+        JLabel label = new JLabel(btn.getText(), SwingConstants.CENTER);
+        label.setFont(new Font("Segoe UI", Font.BOLD, 16));
+        label.setForeground(TEXT_MAIN);
+
+        btn.removeAll();
+        btn.add(label, BorderLayout.CENTER);
+
+        btn.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                btn.setBackground(new Color(248, 250, 252));
+                btn.setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(ACCENT, 1, true),
+                        BorderFactory.createEmptyBorder(38, 24, 38, 24)));
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                btn.setBackground(CARD_BG);
+                btn.setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(BORDER_CLR, 1, true),
+                        BorderFactory.createEmptyBorder(38, 24, 38, 24)));
+            }
+        });
+    }
+
+    private void styleLogoutButton(JButton btn) {
+        btn.setBackground(new Color(220, 53, 69));
+        btn.setForeground(Color.WHITE);
+        btn.setFocusPainted(false);
+        btn.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        btn.setBorder(BorderFactory.createEmptyBorder(10, 24, 10, 24));
+        btn.setOpaque(true);
+    }
+
+    // ===================== UI (same structure & styling as MainFrame) =====================
     private void initComponents() {
 
         Namelabel = new javax.swing.JLabel();
         jPanel1 = new javax.swing.JPanel();
-        btnrateinstructor = new javax.swing.JButton();
-        btnbookclasses = new javax.swing.JButton();
-        btnmybooking = new javax.swing.JButton();
-        btnLogout = new javax.swing.JButton();
-        btnPaymentHistory = new javax.swing.JButton();
-        btnTopUpEwallet = new javax.swing.JButton();
+        btnrateinstructor = new javax.swing.JButton("Rate Instructor");
+        btnbookclasses = new javax.swing.JButton("Book Classes");
+        btnmybooking = new javax.swing.JButton("My Bookings");
+        btnTopUpEwallet = new javax.swing.JButton("Top Up E-Wallet");
+        btnLogout = new javax.swing.JButton("Log out");
 
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
+        setTitle("Student Dashboard");
 
-        Namelabel.setText("Welcome, Name  ");
-
-        jPanel1.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(0, 0, 0)));
-
-        btnrateinstructor.setText("Rate instructor");
         btnrateinstructor.addActionListener(this::btnrateinstructorActionPerformed);
-
-        btnbookclasses.setText("Book classes");
         btnbookclasses.addActionListener(this::btnbookclassesActionPerformed);
-
-        btnmybooking.setText("My booking");
         btnmybooking.addActionListener(this::btnmybookingActionPerformed);
-
-        btnLogout.setText("Log out ");
         btnLogout.addActionListener(this::btnLogoutActionPerformed);
-
-        btnPaymentHistory.setText("Payment history ");
-        btnPaymentHistory.addActionListener(this::btnPaymentHistoryActionPerformed);
-
-        btnTopUpEwallet.setText("TopUp Ewallet");
         btnTopUpEwallet.addActionListener(this::btnTopUpEwalletActionPerformed);
 
-        javax.swing.GroupLayout jPanel1Layout = new javax.swing.GroupLayout(jPanel1);
-        jPanel1.setLayout(jPanel1Layout);
-        jPanel1Layout.setHorizontalGroup(
-            jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(jPanel1Layout.createSequentialGroup()
-                .addGap(38, 38, 38)
-                .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING, false)
-                    .addComponent(btnmybooking, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(btnbookclasses, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(btnTopUpEwallet, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 108, Short.MAX_VALUE)
-                .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
-                    .addComponent(btnPaymentHistory, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(btnrateinstructor, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(btnLogout, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
-                .addGap(39, 39, 39))
-        );
-        jPanel1Layout.setVerticalGroup(
-            jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(jPanel1Layout.createSequentialGroup()
-                .addGap(33, 33, 33)
-                .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(btnrateinstructor, javax.swing.GroupLayout.PREFERRED_SIZE, 35, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(btnbookclasses, javax.swing.GroupLayout.PREFERRED_SIZE, 35, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addGap(32, 32, 32)
-                .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addComponent(btnmybooking, javax.swing.GroupLayout.PREFERRED_SIZE, 35, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(btnPaymentHistory, javax.swing.GroupLayout.PREFERRED_SIZE, 32, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addGap(30, 30, 30)
-                .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(btnLogout, javax.swing.GroupLayout.PREFERRED_SIZE, 32, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(btnTopUpEwallet, javax.swing.GroupLayout.PREFERRED_SIZE, 35, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addContainerGap(63, Short.MAX_VALUE))
-        );
+        // ---- Header ----
+        Namelabel.setText("Student Dashboard");
+        Namelabel.setFont(new Font("Segoe UI", Font.BOLD, 26));
+        Namelabel.setForeground(TEXT_MAIN);
+        Namelabel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
-        getContentPane().setLayout(layout);
-        layout.setHorizontalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(layout.createSequentialGroup()
-                .addGap(19, 19, 19)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addComponent(jPanel1, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(Namelabel, javax.swing.GroupLayout.PREFERRED_SIZE, 114, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addContainerGap(17, Short.MAX_VALUE))
-        );
-        layout.setVerticalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(layout.createSequentialGroup()
-                .addGap(38, 38, 38)
-                .addComponent(Namelabel)
-                .addGap(23, 23, 23)
-                .addComponent(jPanel1, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addContainerGap(31, Short.MAX_VALUE))
-        );
+        subtitleLabel = new JLabel("Welcome");
+        subtitleLabel.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+        subtitleLabel.setForeground(TEXT_MUTED);
+        subtitleLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
+        JPanel titleBlock = new JPanel();
+        titleBlock.setOpaque(false);
+        titleBlock.setLayout(new BoxLayout(titleBlock, BoxLayout.Y_AXIS));
+        titleBlock.add(Namelabel);
+        titleBlock.add(Box.createVerticalStrut(4));
+        titleBlock.add(subtitleLabel);
+
+        JPanel header = new JPanel(new BorderLayout());
+        header.setOpaque(false);
+        header.setBorder(BorderFactory.createEmptyBorder(0, 0, 20, 0));
+        header.add(titleBlock, BorderLayout.WEST);
+
+        // ---- Card Grid ----
+        jPanel1.setLayout(new GridLayout(0, 3, 20, 20));
+        jPanel1.setOpaque(false);
+
+        styleCardButton(btnbookclasses);
+        styleCardButton(btnmybooking);
+        styleCardButton(btnrateinstructor);
+        styleCardButton(btnTopUpEwallet);
+
+        jPanel1.add(btnbookclasses);
+        jPanel1.add(btnmybooking);
+        jPanel1.add(btnrateinstructor);
+        jPanel1.add(btnTopUpEwallet);
+
+        // ---- Logout ----
+        styleLogoutButton(btnLogout);
+
+        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        bottom.setOpaque(false);
+        bottom.setBorder(BorderFactory.createEmptyBorder(20, 0, 0, 0));
+        bottom.add(btnLogout);
+
+        // ---- Outer Container ----
+        JPanel outer = new JPanel(new BorderLayout(0, 20));
+        outer.setBackground(BG_PAGE);
+        outer.setBorder(BorderFactory.createEmptyBorder(30, 40, 30, 40));
+        outer.add(header, BorderLayout.NORTH);
+        outer.add(jPanel1, BorderLayout.CENTER);
+        outer.add(bottom, BorderLayout.SOUTH);
+
+        setContentPane(outer);
         pack();
-    }// </editor-fold>//GEN-END:initComponents
+        setMinimumSize(new Dimension(1100, 720));
+        setSize(1280, 860);
+        setLocationRelativeTo(null);
+    }
 
-    private void btnLogoutActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnLogoutActionPerformed
-        // TODO add your handling code here:
-int answer = JOptionPane.showConfirmDialog(this,
-        "Are you sure you want to log out?", "Log Out",
-        JOptionPane.YES_NO_OPTION);
-if (answer == JOptionPane.YES_OPTION) {
-    dispose();
-    Group28Assignment.login();
-}
+    // ===================== FUNCTIONS (unchanged) =====================
+    private void btnLogoutActionPerformed(java.awt.event.ActionEvent evt) {
+        int answer = JOptionPane.showConfirmDialog(this,
+                "Are you sure you want to log out?", "Log Out",
+                JOptionPane.YES_NO_OPTION);
+        if (answer == JOptionPane.YES_OPTION) {
+            dispose();
+            Group28Assignment.login();
+        }
+    }
 
-    }//GEN-LAST:event_btnLogoutActionPerformed
-
-    private void btnmybookingActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnmybookingActionPerformed
-       if (currentStudent == null) {
+    private void btnmybookingActionPerformed(java.awt.event.ActionEvent evt) {
+        if (currentStudent == null) {
             JOptionPane.showMessageDialog(this, "Student information is missing.");
             return;
         }
@@ -148,66 +179,45 @@ if (answer == JOptionPane.YES_OPTION) {
         page.setLocationRelativeTo(null);
         page.setVisible(true);
         this.setVisible(false);
-    }//GEN-LAST:event_btnmybookingActionPerformed
-
-    private void btnbookclassesActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnbookclassesActionPerformed
-     
-    if (currentStudent == null) {
-        JOptionPane.showMessageDialog(this, "Student information is missing.");
-        return;
     }
-    BookClasses page = new BookClasses(currentStudent.getStudentID(),this);
-    page.setLocationRelativeTo(null);
-    page.setVisible(true);
-    this.setVisible(false);
 
+    private void btnbookclassesActionPerformed(java.awt.event.ActionEvent evt) {
+        if (currentStudent == null) {
+            JOptionPane.showMessageDialog(this, "Student information is missing.");
+            return;
+        }
+        BookClasses page = new BookClasses(currentStudent.getStudentID(), this);
+        page.setLocationRelativeTo(null);
+        page.setVisible(true);
+        this.setVisible(false);
+    }
 
-    }//GEN-LAST:event_btnbookclassesActionPerformed
+    private void btnrateinstructorActionPerformed(java.awt.event.ActionEvent evt) {
+        if (currentStudent == null) {
+            JOptionPane.showMessageDialog(this, "Student information is missing.");
+            return;
+        }
+        InstructorRating page = new InstructorRating(this, currentStudent.getStudentID());
+        page.setLocationRelativeTo(null);
+        page.setVisible(true);
+        this.setVisible(false);   // Back or X on the rating page shows it again
+    }
 
-    private void btnrateinstructorActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnrateinstructorActionPerformed
-        // TODO add your handling code here:
-       
-    }//GEN-LAST:event_btnrateinstructorActionPerformed
-
-    private void btnTopUpEwalletActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnTopUpEwalletActionPerformed
-        // TODO add your handling code here:
-    if (currentStudent == null) {
+    private void btnTopUpEwalletActionPerformed(java.awt.event.ActionEvent evt) {
+        if (currentStudent == null) {
             JOptionPane.showMessageDialog(this, "Student information is missing.");
             return;
         }
         Topupframe page = new Topupframe(currentStudent.getStudentID());
         page.setLocationRelativeTo(null);
         page.setVisible(true);
-    
-    }//GEN-LAST:event_btnTopUpEwalletActionPerformed
-
-    private void btnPaymentHistoryActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnPaymentHistoryActionPerformed
-        // TODO add your handling code here:
-        openPaymentHistory();
-    }//GEN-LAST:event_btnPaymentHistoryActionPerformed
-private void openPaymentHistory() {
-        if (currentStudent == null) {
-            JOptionPane.showMessageDialog(this, "Student information is missing.");
-            return;
-        }
-//        Paymenthistory page = new Paymenthistory(currentStudent.getStudentID(), this);
-//        page.setLocationRelativeTo(null);
-//        page.setVisible(true);
-//        this.setVisible(false);
     }
-    /**
-     * @param args the command line arguments
-     */
-  
-   
-    // Variables declaration - do not modify//GEN-BEGIN:variables
+
     private javax.swing.JLabel Namelabel;
     private javax.swing.JButton btnLogout;
-    private javax.swing.JButton btnPaymentHistory;
     private javax.swing.JButton btnTopUpEwallet;
     private javax.swing.JButton btnbookclasses;
     private javax.swing.JButton btnmybooking;
     private javax.swing.JButton btnrateinstructor;
     private javax.swing.JPanel jPanel1;
-    // End of variables declaration//GEN-END:variables
 }
