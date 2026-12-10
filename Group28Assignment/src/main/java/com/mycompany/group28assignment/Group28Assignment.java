@@ -100,15 +100,13 @@ public class Group28Assignment{
     }
     
    public static void accessControl(String userID, String userRole){
-    try{
-       
-
+    try {
         final User currentUser;
         switch (userRole){
             case "Manager" -> currentUser = new Manager(userID);
             case "Instructor" -> currentUser = new Instructor(userID);
             case "Attendance Officer" -> currentUser = new AttendanceOfficer(userID);
-            case "Student"-> currentUser = new Student(userID);
+            case "Student" -> currentUser = new Student(userID);
             case "Admin" -> currentUser = new Administrator(userID);
             case "Facility Officer" -> currentUser = new InventoryEquipmentManagement(userID);
             default -> {
@@ -118,10 +116,22 @@ public class Group28Assignment{
                 return;
             }
         }
-        SwingUtilities.invokeLater(() -> {new MainFrame(currentUser).setVisible(true);});
 
+        SwingUtilities.invokeLater(() -> {
+            try {
+                if (currentUser instanceof Student s) {
+                    new mainStudent(s).setVisible(true);
+                } else {
+                    new MainFrame(currentUser).setVisible(true);
+                }
+            } catch (Exception ex) {
+                ex.printStackTrace();
+                JOptionPane.showMessageDialog(null, "Error opening window: " + ex);
+            }
+        });
 
-    } catch(Exception ex){
+    } catch (Exception ex) {
+        ex.printStackTrace();
         JOptionPane.showMessageDialog(null, "Error: " + ex.getMessage());
     }
 }
