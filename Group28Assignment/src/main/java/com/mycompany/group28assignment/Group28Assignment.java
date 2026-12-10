@@ -116,20 +116,6 @@ public class Group28Assignment{
                 return;
             }
         }
-
-        SwingUtilities.invokeLater(() -> {
-            try {
-                if (currentUser instanceof Student s) {
-                    new mainStudent(s).setVisible(true);
-                } else {
-                    new MainFrame(currentUser).setVisible(true);
-                }
-            } catch (Exception ex) {
-                ex.printStackTrace();
-                JOptionPane.showMessageDialog(null, "Error opening window: " + ex);
-            }
-        });
-
     } catch (Exception ex) {
         ex.printStackTrace();
         JOptionPane.showMessageDialog(null, "Error: " + ex.getMessage());
