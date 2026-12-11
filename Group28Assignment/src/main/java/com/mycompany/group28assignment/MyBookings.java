@@ -61,7 +61,7 @@ public class MyBookings extends javax.swing.JFrame {
     private final Path schedulesFile = Paths.get("data", "schedules.txt");
     private final Path walletFile    = Paths.get("data", "databalance.txt");
     private final Path paymentFile   = Paths.get("data", "datapayment.txt");
-    private static final int DURATION_COL = 3; // 按你的 schedules.txt 调整
+    private static final int DURATION_COL = 3; 
 
     /**
      * Creates new form MyBookings
@@ -218,15 +218,28 @@ public class MyBookings extends javax.swing.JFrame {
         table.setShowVerticalLines(false);
         table.setSelectionBackground(SOFT_BLUE);
         table.setSelectionForeground(TEXT_MAIN);
-        table.setIntercellSpacing(new Dimension(8, 2));
+        table.setIntercellSpacing(new Dimension(0, 2));
 
         JTableHeader header = table.getTableHeader();
+        header.setReorderingAllowed(false); 
+        header.setResizingAllowed(false);   
         header.setFont(FONT_BOLD);
         header.setBackground(new Color(248, 250, 252));
         header.setForeground(TEXT_MUTED);
         header.setPreferredSize(new Dimension(header.getPreferredSize().width, 36));
         header.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER_CLR));
     }
+   
+    private void configureColumnWidths() {
+    // BookingID, ClassID, Class, Instructor, Date, Time, Fee(RM), Duration, Status
+    int[] widths = {90, 90, 110, 120, 110, 90, 80, 90, 90};
+    bookingtable.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
+    for (int i = 0; i < widths.length && i < bookingtable.getColumnCount(); i++) {
+        javax.swing.table.TableColumn col = bookingtable.getColumnModel().getColumn(i);
+        col.setPreferredWidth(widths[i]);
+        col.setMinWidth(widths[i]);
+    }
+}
 
     private static class RoundedBorder extends AbstractBorder {
         private final Color color;
@@ -388,6 +401,7 @@ public class MyBookings extends javax.swing.JFrame {
     }
     applyStatusColors();
     sortByDateOldestFirst();
+    
 }
 
     private String formatFee(String rawFee) {
@@ -589,6 +603,8 @@ public class MyBookings extends javax.swing.JFrame {
                     c.setBackground(CARD_BG);
                     c.setForeground(TEXT_MAIN);
                 }
+                
+                setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10)); 
                 return c;
             }
         };
@@ -678,6 +694,7 @@ public class MyBookings extends javax.swing.JFrame {
             }
         ));
         styleTable(bookingtable);
+        configureColumnWidths();
 
         jScrollPane1 = new javax.swing.JScrollPane(bookingtable);
         jScrollPane1.setBorder(BorderFactory.createLineBorder(BORDER_CLR, 1));
@@ -770,7 +787,7 @@ public class MyBookings extends javax.swing.JFrame {
 
         setContentPane(root);
         pack();
-        setMinimumSize(new Dimension(820, 560));
+        setMinimumSize(new Dimension(940, 560));
     }// </editor-fold>
 
     private void formWindowOpened(java.awt.event.WindowEvent evt) {
