@@ -13,11 +13,11 @@ import javax.swing.table.*;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import javax.swing.text.*;
 import org.apache.commons.codec.digest.DigestUtils;
 
 public class Manager extends User {
 
-    // ===================== MODERN UI CONSTANTS =====================
     private static final Color BG_PAGE = new Color(245, 247, 250);
     private static final Color CARD_BG = Color.WHITE;
     private static final Color BORDER_CLR = new Color(226, 232, 240);
@@ -40,7 +40,6 @@ public class Manager extends User {
         super(userID);
     }
 
-    // ===================== UI HELPERS =====================
     private JPanel pagePanel() {
         JPanel p = new JPanel(new BorderLayout(0, 16));
         p.setBackground(BG_PAGE);
@@ -164,7 +163,6 @@ public class Manager extends User {
             public Component getTableCellRendererComponent(JTable t, Object v,
                     boolean sel, boolean foc, int row, int col) {
                 Component c = super.getTableCellRendererComponent(t, v, sel, foc, row, col);
-                setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 12));
                 setBorder(BorderFactory.createCompoundBorder(
                         BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER_CLR),
                         BorderFactory.createEmptyBorder(0, 12, 0, 12)));
@@ -220,7 +218,6 @@ public class Manager extends User {
         return form;
     }
 
-    // ===================== ROUNDED BORDER =====================
     private static class RoundedBorder extends AbstractBorder {
 
         private final Color color;
@@ -256,7 +253,6 @@ public class Manager extends User {
         }
     }
 
-    // ===================== CREATE MANAGER =====================
     public JPanel createManagerPanel(MainFrame mainFrame) {
         JTextField usernameInput = new JTextField(15);
         JPasswordField passwordInput = new JPasswordField(15);
@@ -275,6 +271,11 @@ public class Manager extends User {
         styleField(phoneInput);
         styleField(createdByInput);
         styleCombo(statusBox);
+
+        blockWhitespace(usernameInput);
+        blockWhitespace(passwordInput);
+        blockWhitespace(emailInput);
+        blockWhitespace(phoneInput);
 
         JCheckBox showPassword = new JCheckBox("Show password");
         styleCheck(showPassword);
@@ -320,7 +321,6 @@ public class Manager extends User {
         return page;
     }
 
-    // ===================== EDIT MANAGER =====================
     public JPanel editManagerPanel(MainFrame mainFrame, String uid) {
         JTextField uidInput = new JTextField(15);
         JTextField usernameInput = new JTextField(15);
@@ -521,7 +521,6 @@ public class Manager extends User {
         focusField.requestFocus();
     }
 
-    // ===================== MANAGER LIST =====================
     public JPanel loadManagerPanel(MainFrame mainFrame) {
         String[] columns = {"ID", "Name", "Email", "Phone No.", "Modified By", "Status"};
         Object[][] data = loadUser("Manager");
@@ -702,7 +701,6 @@ public class Manager extends User {
         return rows.toArray(new Object[0][]);
     }
 
-    // ===================== CREATE ADMIN =====================
     public JPanel createAdminPanel(MainFrame mainFrame) {
         JTextField usernameInput = new JTextField(15);
         JPasswordField passwordInput = new JPasswordField(15);
@@ -721,6 +719,11 @@ public class Manager extends User {
         styleField(phoneInput);
         styleField(createdByInput);
         styleCombo(statusBox);
+
+        blockWhitespace(usernameInput);
+        blockWhitespace(passwordInput);
+        blockWhitespace(emailInput);
+        blockWhitespace(phoneInput);
 
         JCheckBox showPassword = new JCheckBox("Show password");
         styleCheck(showPassword);
@@ -765,7 +768,6 @@ public class Manager extends User {
         return page;
     }
 
-    // ===================== EDIT ADMIN =====================
     public JPanel editAdminPanel(MainFrame mainFrame, String uid) {
         JTextField uidInput = new JTextField(15);
         JTextField usernameInput = new JTextField(15);
@@ -842,7 +844,6 @@ public class Manager extends User {
         return page;
     }
 
-    // ===================== ADMIN LIST =====================
     public JPanel loadAdminPanel(MainFrame mainFrame) {
         String[] columns = {"ID", "Name", "Email", "Phone No.", "Modified By", "Status"};
         Object[][] data = loadUser("Admin");
@@ -940,7 +941,7 @@ public class Manager extends User {
         JButton addBtn = primaryBtn("+ Add Admin");
         addBtn.addActionListener(e -> mainFrame.showPanel("CreateAdmin"));
         JButton refreshBtn = successBtn("Refresh");
-        refreshBtn.addActionListener( e
+        refreshBtn.addActionListener(e
                 -> mainFrame.refresh("ViewAdmin", () -> loadAdminPanel(mainFrame)));
         JButton backBtn = ghostBtn("← Back");
         backBtn.addActionListener(e -> mainFrame.showPanel("Manager"));
@@ -978,7 +979,6 @@ public class Manager extends User {
         return page;
     }
 
-    // ===================== STAFF LIST =====================
     public JPanel loadStaffPanel(MainFrame mainFrame) {
         String[] columns = {"ID", "Name", "Email", "Phone No.", "Modified By", "Role", "Status"};
         Object[][] data = loadUser("Instructor,Attendance Officer,Facility Officer");
@@ -1068,7 +1068,7 @@ public class Manager extends User {
             searchField.requestFocus();
         });
         JButton refreshBtn = successBtn("Refresh");
-        refreshBtn.addActionListener( e
+        refreshBtn.addActionListener(e
                 -> mainFrame.refresh("ViewStaff", () -> loadStaffPanel(mainFrame)));
         JButton backBtn = ghostBtn("← Back");
         backBtn.addActionListener(e -> mainFrame.showPanel("Manager"));
@@ -1107,7 +1107,6 @@ public class Manager extends User {
         return page;
     }
 
-    // ===================== INSTRUCTOR LIST =====================
     public JPanel loadInstructorPanel(MainFrame mainFrame) {
         String[] columns = {"ID", "Instructor", "Average Rate", "Total Classes"};
         Object[][] data = loadInstructor();
@@ -1354,7 +1353,6 @@ public class Manager extends User {
         return uid;
     }
 
-    // ===================== INSTRUCTOR DETAIL =====================
     public JPanel instructorDetailPanel(MainFrame mainFrame, String instructorUID) {
         String instructorName = getInstructorName(instructorUID);
 
@@ -1684,7 +1682,6 @@ public class Manager extends User {
         return page;
     }
 
-    // ===================== RESET PASSWORD DIALOG =====================
     private JDialog resetPasswordFrame(String uid) {
         JDialog frame = new JDialog(mainFrame, "Reset Password",
                 Dialog.ModalityType.APPLICATION_MODAL);
@@ -1717,6 +1714,7 @@ public class Manager extends User {
 
         JPasswordField currentPass = new JPasswordField(20);
         styleField(currentPass);
+        blockWhitespace(currentPass);
         g.gridy = 2;
         step1Card.add(currentPass, g);
 
@@ -1745,6 +1743,7 @@ public class Manager extends User {
         step2Card.add(formLabel("New password:"), g2);
         JPasswordField newPass = new JPasswordField(20);
         styleField(newPass);
+        blockWhitespace(newPass);
         g2.gridy = 2;
         step2Card.add(newPass, g2);
 
@@ -1752,6 +1751,7 @@ public class Manager extends User {
         step2Card.add(formLabel("Confirm new password:"), g2);
         JPasswordField confirmPass = new JPasswordField(20);
         styleField(confirmPass);
+        blockWhitespace(confirmPass);
         g2.gridy = 4;
         step2Card.add(confirmPass, g2);
 
@@ -1854,6 +1854,28 @@ public class Manager extends User {
         return frame;
     }
 
+    public static void blockWhitespace(JTextField field) {
+        ((AbstractDocument) field.getDocument()).setDocumentFilter(new DocumentFilter() {
+            @Override
+            public void insertString(FilterBypass fb, int offset, String text, AttributeSet attrs)
+                    throws BadLocationException {
+                if (text != null) {
+                    text = text.replaceAll("\\s+", "");
+                }
+                super.insertString(fb, offset, text, attrs);
+            }
+
+            @Override
+            public void replace(FilterBypass fb, int offset, int length, String text, AttributeSet attrs)
+                    throws BadLocationException {
+                if (text != null) {
+                    text = text.replaceAll("\\s+", "");
+                }
+                super.replace(fb, offset, length, text, attrs);
+            }
+        });
+    }
+
     private boolean updatePasswordInFile(String uid, String newPassword) throws IOException {
         Path source = Path.of("data/users.txt");
         Path temp = Path.of("data/users.txt.tmp");
@@ -1885,7 +1907,6 @@ public class Manager extends User {
         return found;
     }
 
-    // ===================== REVENUE DASHBOARD =====================
     public JPanel revenueDashboardPanel(MainFrame mainFrame) {
         JPanel panel = pagePanel();
 
@@ -2140,7 +2161,6 @@ public class Manager extends User {
         return box;
     }
 
-    // ===================== BAR CHART =====================
     private static class BarChartPanel extends JPanel {
 
         private static final int ROW_HEIGHT = 40;

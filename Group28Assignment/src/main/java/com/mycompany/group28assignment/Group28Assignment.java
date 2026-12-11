@@ -5,6 +5,10 @@ import java.util.List;
 import java.nio.file.*;
 import org.apache.commons.codec.digest.DigestUtils;
 import javax.swing.*;
+import javax.swing.text.AbstractDocument;
+import javax.swing.text.AttributeSet;
+import javax.swing.text.BadLocationException;
+import javax.swing.text.DocumentFilter;
 
 
 public class Group28Assignment{
@@ -27,7 +31,18 @@ public class Group28Assignment{
         JLabel usernameLabel = new JLabel("Username:");
         JTextField usernameInput = new JTextField(15);
         JLabel passwordLabel = new JLabel("Password:");
-        JTextField passwordInput = new JPasswordField(15);
+        JPasswordField passwordInput = new JPasswordField(15);
+        blockWhitespace(usernameInput);
+        blockWhitespace(passwordInput);
+        
+        JCheckBox showPassword = new JCheckBox("Show password");
+        showPassword.addActionListener(e -> {
+            if (showPassword.isSelected()) {
+                passwordInput.setEchoChar((char) 0);
+            } else {
+                passwordInput.setEchoChar('•');
+            }
+        });
 
         JPanel usernamePanel = new JPanel();
         usernamePanel.add(usernameLabel);
@@ -36,11 +51,15 @@ public class Group28Assignment{
         passwordPanel.add(passwordLabel);
         passwordPanel.add(passwordInput);
 
+        JPanel showPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        showPanel.add(showPassword);
+
         // add to frame
-        JPanel mainPanel = new JPanel(new GridLayout(3, 1, 8, 8));
+        JPanel mainPanel = new JPanel(new GridLayout(4, 1, 8, 8)); 
         mainPanel.add(loginTitle);
         mainPanel.add(usernamePanel);
         mainPanel.add(passwordPanel);
+        mainPanel.add(showPanel);                                 
 
         JButton loginBtn = new JButton("Login");
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER));
@@ -58,7 +77,7 @@ public class Group28Assignment{
         loginBtn.addActionListener(e -> {
             try {
                 String username = usernameInput.getText().trim();
-                String password = passwordInput.getText().trim();
+                String password = new String(passwordInput.getPassword()).trim();
                 String passwordHash = DigestUtils.md5Hex(password);
                 boolean found = false;
 
@@ -93,7 +112,10 @@ public class Group28Assignment{
                 "Error",
                 JOptionPane.ERROR_MESSAGE);
             } finally {
-                passwordInput.setText(null); 
+                passwordInput.setText(null);
+                showPassword.setSelected(false);
+                passwordInput.setEchoChar('•');
+
             
             }
         }); 
@@ -128,6 +150,29 @@ public class Group28Assignment{
     } catch (Exception ex) {
         ex.printStackTrace();
         JOptionPane.showMessageDialog(null, "Error: " + ex.getMessage());
+        }
     }
-}
+    
+    public static void blockWhitespace(JTextField field) {
+        ((AbstractDocument) field.getDocument()).setDocumentFilter(new DocumentFilter() {
+            @Override
+            public void insertString(DocumentFilter.FilterBypass fb, int offset, String text, AttributeSet attrs)
+                    throws BadLocationException {
+                if (text != null) {
+                    text = text.replaceAll("\\s+", "");   // strip all whitespace
+                }
+                super.insertString(fb, offset, text, attrs);
+            }
+
+            @Override
+            public void replace(DocumentFilter.FilterBypass fb, int offset, int length, String text, AttributeSet attrs)
+                    throws BadLocationException {
+                if (text != null) {
+                    text = text.replaceAll("\\s+", "");
+                }
+                super.replace(fb, offset, length, text, attrs);
+            }
+        });
+    }
+
 }

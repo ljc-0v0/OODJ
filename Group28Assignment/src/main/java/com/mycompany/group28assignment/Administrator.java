@@ -10,11 +10,11 @@ import javax.swing.*;
 import javax.swing.border.*;
 import javax.swing.event.*;
 import javax.swing.table.*;
+import javax.swing.text.*;
 import org.apache.commons.codec.digest.DigestUtils;
 
 public class Administrator extends User {
 
-    // ===================== MODERN UI CONSTANTS (same as Manager) =====================
     private static final Color BG_PAGE = new Color(245, 247, 250);
     private static final Color CARD_BG = Color.WHITE;
     private static final Color BORDER_CLR = new Color(226, 232, 240);
@@ -47,7 +47,28 @@ public class Administrator extends User {
         super(userID);
     }
 
-    // ===================== UI HELPERS =====================
+    public static void blockWhitespace(JTextField field) {
+        ((AbstractDocument) field.getDocument()).setDocumentFilter(new DocumentFilter() {
+            @Override
+            public void insertString(FilterBypass fb, int offset, String text, AttributeSet attrs)
+                    throws BadLocationException {
+                if (text != null) {
+                    text = text.replaceAll("\\s+", "");
+                }
+                super.insertString(fb, offset, text, attrs);
+            }
+
+            @Override
+            public void replace(FilterBypass fb, int offset, int length, String text, AttributeSet attrs)
+                    throws BadLocationException {
+                if (text != null) {
+                    text = text.replaceAll("\\s+", "");
+                }
+                super.replace(fb, offset, length, text, attrs);
+            }
+        });
+    }
+
     private JPanel pagePanel() {
         JPanel p = new JPanel(new BorderLayout(0, 16));
         p.setBackground(BG_PAGE);
@@ -223,7 +244,6 @@ public class Administrator extends User {
         return form;
     }
 
-    // ===================== ROUNDED BORDER =====================
     private static class RoundedBorder extends AbstractBorder {
 
         private final Color color;
@@ -259,15 +279,12 @@ public class Administrator extends User {
         }
     }
 
-    // DASHBOARD 
-
     public JPanel createDashboard(MainFrame frame) {
 
         JPanel outer = new JPanel(new BorderLayout(0, 20));
         outer.setBackground(new Color(245, 247, 250));
         outer.setBorder(BorderFactory.createEmptyBorder(30, 40, 30, 40));
 
-        // ---- Header ----
         JLabel title = new JLabel("Administrator Dashboard");
         title.setFont(new Font("Segoe UI", Font.BOLD, 26));
         title.setForeground(new Color(30, 41, 59));
@@ -292,7 +309,6 @@ public class Administrator extends User {
         header.setBorder(BorderFactory.createEmptyBorder(0, 0, 20, 0));
         header.add(titleBlock, BorderLayout.WEST);
 
-        // ---- Card Grid ----
         JPanel grid = new JPanel(new GridLayout(0, 3, 20, 20));
         grid.setOpaque(false);
 
@@ -300,14 +316,14 @@ public class Administrator extends User {
         JButton studentBtn = new JButton("Manage Students");
         JButton paymentBtn = new JButton("Payment History");
 
-        staffBtn.addActionListener(e ->
-                frame.showPanel("AdminStaff"));
+        staffBtn.addActionListener(e
+                -> frame.showPanel("AdminStaff"));
 
-        studentBtn.addActionListener(e ->
-                frame.showPanel("AdminStudents"));
+        studentBtn.addActionListener(e
+                -> frame.showPanel("AdminStudents"));
 
-        paymentBtn.addActionListener(e ->
-                frame.showPanel("AdminPayments"));
+        paymentBtn.addActionListener(e
+                -> frame.showPanel("AdminPayments"));
 
         styleCardButton(staffBtn);
         styleCardButton(studentBtn);
@@ -317,7 +333,6 @@ public class Administrator extends User {
         grid.add(studentBtn);
         grid.add(paymentBtn);
 
-        // ---- Logout ----
         JButton logout = new JButton("Logout");
         styleLogoutButton(logout);
 
@@ -362,7 +377,6 @@ public class Administrator extends User {
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         btn.setFont(new Font("Segoe UI", Font.BOLD, 16));
 
-        // Centered text only
         JLabel label = new JLabel(btn.getText(), SwingConstants.CENTER);
         label.setFont(new Font("Segoe UI", Font.BOLD, 16));
         label.setForeground(new Color(30, 41, 59));
@@ -370,7 +384,6 @@ public class Administrator extends User {
         btn.removeAll();
         btn.add(label, BorderLayout.CENTER);
 
-        // Hover effect
         btn.addMouseListener(new MouseAdapter() {
 
             @Override
@@ -405,7 +418,6 @@ public class Administrator extends User {
         btn.setOpaque(true);
     }
 
-    // ===================== STAFF / STUDENT PAGES =====================
     public JPanel createStaffPanel(MainFrame frame) {
         return accountListPanel(
                 frame, "Manage Staff", STAFF_ROLES, "AdminStaff");
@@ -416,7 +428,6 @@ public class Administrator extends User {
                 frame, "Manage Students", STUDENT_ROLES, "AdminStudents");
     }
 
-    // ===================== ACCOUNT LIST =====================
     private JPanel accountListPanel(
             MainFrame frame,
             String title,
@@ -496,7 +507,6 @@ public class Administrator extends User {
             }
         });
 
-        // ---- Search and filter ----
         JTextField searchField = new JTextField(22);
         styleField(searchField);
 
@@ -635,7 +645,6 @@ public class Administrator extends User {
         return page;
     }
 
-    // ===================== LOAD ACCOUNTS =====================
     private Object[][] loadAccounts(String[] roles) {
 
         List<Object[]> rows = new ArrayList<>();
@@ -679,7 +688,6 @@ public class Administrator extends User {
         return rows.toArray(new Object[0][]);
     }
 
-    // ===================== CREATE ACCOUNT =====================
     private JPanel createAccountPanel(
             MainFrame frame, String[] roles, String backCard) {
 
@@ -691,7 +699,6 @@ public class Administrator extends User {
         JTextField phone = new JTextField(15);
         JTextField modifiedBy = new JTextField(userName, 15);
 
-        // Staff: administrator can pick any staff role. Student: fixed.
         JComboBox<String> roleBox = new JComboBox<>(roles);
         roleBox.setEnabled(isStaff);
 
@@ -707,6 +714,11 @@ public class Administrator extends User {
         styleField(modifiedBy);
         styleCombo(roleBox);
         styleCombo(status);
+
+        blockWhitespace(username);
+        blockWhitespace(password);
+        blockWhitespace(email);
+        blockWhitespace(phone);
 
         JCheckBox showPassword = new JCheckBox("Show password");
         styleCheck(showPassword);
@@ -810,7 +822,6 @@ public class Administrator extends User {
         return page;
     }
 
-    // ===================== EDIT ACCOUNT =====================
     private JPanel editAccountPanel(
             MainFrame frame,
             String uid,
@@ -858,6 +869,10 @@ public class Administrator extends User {
         styleField(modifiedBy);
         styleCombo(status);
 
+        blockWhitespace(username);
+        blockWhitespace(email);
+        blockWhitespace(phone);
+
         JButton changePassBtn = ghostBtn("Change Password");
         changePassBtn.addActionListener(e -> resetPasswordDialog(frame, uid));
 
@@ -901,7 +916,6 @@ public class Administrator extends User {
             String u = clean(username.getText());
             String em = clean(email.getText());
             String ph = clean(phone.getText());
-
 
             if (!validAccount(page, u, em, ph)) {
                 return;
@@ -968,7 +982,6 @@ public class Administrator extends User {
         return page;
     }
 
-    // ===================== RESET PASSWORD DIALOG (same as Manager) =====================
     private JDialog resetPasswordDialog(MainFrame mainFrame, String targetUid) {
         JDialog frame = new JDialog(mainFrame, "Reset Password",
                 Dialog.ModalityType.APPLICATION_MODAL);
@@ -1001,6 +1014,7 @@ public class Administrator extends User {
 
         JPasswordField currentPass = new JPasswordField(20);
         styleField(currentPass);
+        blockWhitespace(currentPass);
         g.gridy = 2;
         step1Card.add(currentPass, g);
 
@@ -1029,6 +1043,7 @@ public class Administrator extends User {
         step2Card.add(formLabel("New password:"), g2);
         JPasswordField newPass = new JPasswordField(20);
         styleField(newPass);
+        blockWhitespace(newPass);
         g2.gridy = 2;
         step2Card.add(newPass, g2);
 
@@ -1036,6 +1051,7 @@ public class Administrator extends User {
         step2Card.add(formLabel("Confirm new password:"), g2);
         JPasswordField confirmPass = new JPasswordField(20);
         styleField(confirmPass);
+        blockWhitespace(confirmPass);
         g2.gridy = 4;
         step2Card.add(confirmPass, g2);
 
@@ -1130,8 +1146,6 @@ public class Administrator extends User {
         return frame;
     }
 
-    /** Checks the entered password against the logged-in administrator's
-     *  record read directly from users.txt (not a cached field). */
     private boolean passwordMatches(String entered) {
 
         String stored = null;
@@ -1199,7 +1213,6 @@ public class Administrator extends User {
         return s;
     }
 
-    // ===================== PAYMENT HISTORY =====================
     public JPanel createPaymentPanel(MainFrame frame) {
 
         String[] columns = {
@@ -1214,7 +1227,6 @@ public class Administrator extends User {
             }
         };
 
-        // Full-row transaction colours (green = top up, red = payment)
         JTable table = new JTable(model) {
 
             @Override
@@ -1250,7 +1262,6 @@ public class Administrator extends User {
         table.getColumnModel().getColumn(4).setPreferredWidth(100);
         table.getColumnModel().getColumn(5).setPreferredWidth(200);
 
-        // ---- Filters ----
         JTextField search = new JTextField(20);
         styleField(search);
 
@@ -1287,7 +1298,6 @@ public class Administrator extends User {
                 BorderLayout.NORTH);
         top.add(bar, BorderLayout.SOUTH);
 
-        // ---- Summary ----
         JLabel summary = new JLabel(" ");
         summary.setFont(FONT_BOLD);
         summary.setForeground(TEXT_MAIN);
@@ -1305,7 +1315,6 @@ public class Administrator extends User {
 
         JPanel page = pagePanel();
 
-        // ---- Load and filter payment records ----
         Runnable refresh = () -> {
 
             model.setRowCount(0);
@@ -1400,7 +1409,6 @@ public class Administrator extends User {
         return page;
     }
 
-    // ===================== HELPERS =====================
     private String findUser(String uid) {
 
         try {
@@ -1421,7 +1429,6 @@ public class Administrator extends User {
         return null;
     }
 
-    /** Reads users.txt once and returns userID -> username. */
     private Map<String, String> userNames() {
 
         Map<String, String> map = new HashMap<>();
@@ -1443,7 +1450,6 @@ public class Administrator extends User {
         return map;
     }
 
-    /** Reads schedules.txt once and returns normalized classID -> class name. */
     private Map<String, String> classNames() {
 
         Map<String, String> map = new HashMap<>();
@@ -1471,7 +1477,6 @@ public class Administrator extends User {
         return map;
     }
 
-    /** Replaces a class ID inside brackets, e.g. "(C000004)", with the class name. */
     private String describePayment(String description, Map<String, String> classNames) {
 
         java.util.regex.Matcher m = java.util.regex.Pattern
@@ -1536,8 +1541,8 @@ public class Administrator extends User {
     private static String clean(String value) {
         return value == null ? ""
                 : value.replace("|", " ")
-                .replace("\n", " ")
-                .replace("\r", " ").trim();
+                        .replace("\n", " ")
+                        .replace("\r", " ").trim();
     }
 
     private static boolean validEmail(String email) {
@@ -1545,7 +1550,6 @@ public class Administrator extends User {
                 "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
     }
 
-    /** Validates username, email and phone (password is validated separately). */
     private boolean validAccount(
             Component parent,
             String username,
