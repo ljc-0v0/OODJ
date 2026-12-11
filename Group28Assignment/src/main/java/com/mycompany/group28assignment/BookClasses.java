@@ -45,6 +45,8 @@ public class BookClasses extends javax.swing.JFrame {
 
     // Shown when no instructor can be found (users lookup failed and no s[10])
     private static final String DEFAULT_INSTRUCTOR = "TBA";
+    // Shown when schedules.txt has no 11th field (Discipline)
+    private static final String DEFAULT_DISCIPLINE = "General";
     // Table columns (shared by initComponents and configureTableColumns)
     private static final String[] TABLE_COLUMNS = {
         "ClassID", "ClassName", "Discipline", "Instructor",
@@ -490,7 +492,7 @@ public class BookClasses extends javax.swing.JFrame {
                     continue;
                 }
 
-                // ClassID | ClassName | Discipline | Date | Time | Capacity | Status | Fee | Duration | UserID | [InstructorName]
+                // ClassID | ClassName | Instructor | Date | Time | Capacity | Status | Fee | Duration | UserID | [Discipline]
                 String classID = s[0].trim();
 
                 if (studentBookedClasses.contains(classID.toUpperCase())) {
@@ -498,16 +500,18 @@ public class BookClasses extends javax.swing.JFrame {
                 }
 
                 String className = s[1].trim();
-                String discipline = s[2].trim();
+
+                // Discipline: 11th field (s[10]), default "General" if missing
+                String discipline = (s.length > 10 && !s[10].trim().isEmpty())
+                        ? s[10].trim() : DEFAULT_DISCIPLINE;
 
                 // Instructor: 1) look up by UserID (s[9]) in users file
-                //             2) fall back to s[10] if present
+                //             2) fall back to the old Instructor field s[2]
                 //             3) otherwise DEFAULT_INSTRUCTOR
                 String userID = s[9].trim().toUpperCase();
                 String instructor = instructorMap.get(userID);
                 if (instructor == null || instructor.isEmpty()) {
-                    instructor = (s.length > 10 && !s[10].trim().isEmpty())
-                            ? s[10].trim() : DEFAULT_INSTRUCTOR;
+                    instructor = !s[2].trim().isEmpty() ? s[2].trim() : DEFAULT_INSTRUCTOR;
                 }
 
                 String date = s[3].trim();
@@ -525,8 +529,12 @@ public class BookClasses extends javax.swing.JFrame {
                 } catch (Exception ex) {
                     continue;
                 }
-                if (parsed.isBefore(today)) {
-                    continue;
+                java.time.LocalTime classTime = parseClassTime(s[4].trim());
+                java.time.LocalDateTime classStart = (classTime != null)
+                        ? parsed.atTime(classTime)
+                        : parsed.atTime(23, 59); // if time cannot be parsed, expire at end of that day
+                if (classStart.isBefore(java.time.LocalDateTime.now())) {
+                    continue; // class already started or passed -> hide
                 }
 
                 int totalCapacity;
@@ -688,6 +696,16 @@ public class BookClasses extends javax.swing.JFrame {
             return;
         }
 
+        try {
+            java.time.LocalTime ct = parseClassTime(time);
+            if (ct != null && LocalDate.parse(date).atTime(ct).isBefore(java.time.LocalDateTime.now())) {
+                JOptionPane.showMessageDialog(this, "Sorry, this class has already started or passed.");
+                loadClasses();
+                return;
+            }
+        } catch (Exception ignored) {
+        }
+
         String conflict = findConflict(classID, date, time);
         if (conflict != null) {
             JOptionPane.showMessageDialog(this, conflict);
@@ -774,6 +792,20 @@ public class BookClasses extends javax.swing.JFrame {
             }
         }
         return String.format("B%06d", maxId + 1);
+    }
+
+    // Supports "12:30", "12:30 PM", "09:00 am" etc.; returns null if it cannot be parsed
+    private java.time.LocalTime parseClassTime(String t) {
+        String s = t.trim().toUpperCase();
+        String[] patterns = {"HH:mm", "H:mm", "HH:mm:ss", "hh:mm a", "h:mm a"};
+        for (String p : patterns) {
+            try {
+                return java.time.LocalTime.parse(s,
+                        java.time.format.DateTimeFormatter.ofPattern(p, java.util.Locale.US));
+            } catch (Exception ignored) {
+            }
+        }
+        return null;
     }
 
     private String toAmPm(String time) {
