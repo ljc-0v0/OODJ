@@ -22,16 +22,16 @@ public class MainFrame extends JFrame {
     private static final Color TEXT_MAIN = new Color(30, 41, 59);
     private static final Color TEXT_MUTED = new Color(100, 116, 139);
     private static final Color ACCENT = new Color(37, 99, 235);
-
+    
+    private JFrame studentHome;
+    
     public MainFrame(User currentUser) {
-        super("System");
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(1000, 800);
-        setLocationRelativeTo(null);
-        add(container);
-
+        this(currentUser, null);
+    }
+      
+    public MainFrame(User currentUser, JFrame studentHome) {
         this.currentUser = currentUser;
-
+        this.studentHome = studentHome;
         if (currentUser instanceof Manager m) {
 
             JPanel managerPanel = managerPanel(m);
@@ -138,10 +138,27 @@ public class MainFrame extends JFrame {
             container.add(profilePanel, "Profile");
 
             cards.show(container, "AdminHome");
-        }
-    }
+        
+        } else if (currentUser instanceof Student) {
 
-    // ===================== PROFILE PANEL =====================
+        JPanel profilePanel = profilePanel(currentUser);
+
+        cardMap.put("Profile", profilePanel);
+        container.add(profilePanel, "Profile");
+        cards.show(container, "Profile");
+        setTitle("My Profile");
+        setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+        addWindowListener(new WindowAdapter() {
+        @Override
+        public void windowClosing(WindowEvent e) {
+            showRoleHome();
+        }
+    });
+    }
+     setContentPane(container);
+     setSize(900, 700);
+     setLocationRelativeTo(null);
+    }
     // ===================== PROFILE PANEL =====================
     private JPanel profilePanel(User user) {
         JPanel outer = new JPanel(new BorderLayout(0, 20));
@@ -607,18 +624,23 @@ public class MainFrame extends JFrame {
 
     // Navigate back to the correct role's home card
     private void showRoleHome() {
-        if (currentUser instanceof Manager) {
-            showPanel("Manager");
-        } else if (currentUser instanceof AttendanceOfficer) {
-            showPanel("AttendanceOfficer");
-        } else if (currentUser instanceof InventoryEquipmentManagement) {
-            showPanel("Facility Officer");
-        } else if (currentUser instanceof Instructor) {
-            showPanel("Instructor");
-        } else if (currentUser instanceof Administrator) {
-            showPanel("AdminHome");
+    if (currentUser instanceof Manager) {
+        showPanel("Manager");
+    } else if (currentUser instanceof AttendanceOfficer) {
+        showPanel("AttendanceOfficer");
+    } else if (currentUser instanceof InventoryEquipmentManagement) {
+        showPanel("Facility Officer");
+    } else if (currentUser instanceof Instructor) {
+        showPanel("Instructor");
+    } else if (currentUser instanceof Administrator) {
+        showPanel("AdminHome");
+    } else if (currentUser instanceof Student) {
+        dispose();
+        if (studentHome != null) {
+            studentHome.setVisible(true);
         }
     }
+}
 
     // ===================== MANAGER DASHBOARD =====================
     private JPanel managerPanel(Manager m) {
