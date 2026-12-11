@@ -43,9 +43,9 @@ public class BookClasses extends javax.swing.JFrame {
             java.util.logging.Logger.getLogger(BookClasses.class.getName());
     private static final Pattern BOOKING_ID_PATTERN = Pattern.compile("^B(\\d+)$", Pattern.CASE_INSENSITIVE);
 
-    // Shown when no instructor can be found (users lookup failed and no s[10])
+    // Shown when the UserID (s[9]) cannot be found as an active Instructor in users.txt
     private static final String DEFAULT_INSTRUCTOR = "TBA";
-    // Shown when schedules.txt has no 11th field (Discipline)
+    // Shown when the Discipline field (s[2]) is empty
     private static final String DEFAULT_DISCIPLINE = "General";
     // Table columns (shared by initComponents and configureTableColumns)
     private static final String[] TABLE_COLUMNS = {
@@ -492,7 +492,7 @@ public class BookClasses extends javax.swing.JFrame {
                     continue;
                 }
 
-                // ClassID | ClassName | Instructor | Date | Time | Capacity | Status | Fee | Duration | UserID | [Discipline]
+                // ClassID | ClassName | Discipline | Date | Time | Capacity | Status | Fee | Duration | UserID
                 String classID = s[0].trim();
 
                 if (studentBookedClasses.contains(classID.toUpperCase())) {
@@ -501,17 +501,14 @@ public class BookClasses extends javax.swing.JFrame {
 
                 String className = s[1].trim();
 
-                // Discipline: 11th field (s[10]), default "General" if missing
-                String discipline = (s.length > 10 && !s[10].trim().isEmpty())
-                        ? s[10].trim() : DEFAULT_DISCIPLINE;
+                // Discipline: 3rd field (s[2])
+                String discipline = s[2].trim().isEmpty() ? DEFAULT_DISCIPLINE : s[2].trim();
 
-                // Instructor: 1) look up by UserID (s[9]) in users file
-                //             2) fall back to the old Instructor field s[2]
-                //             3) otherwise DEFAULT_INSTRUCTOR
+                // Instructor: look up by UserID (s[9]) in users file, otherwise TBA
                 String userID = s[9].trim().toUpperCase();
                 String instructor = instructorMap.get(userID);
                 if (instructor == null || instructor.isEmpty()) {
-                    instructor = !s[2].trim().isEmpty() ? s[2].trim() : DEFAULT_INSTRUCTOR;
+                    instructor = DEFAULT_INSTRUCTOR;
                 }
 
                 String date = s[3].trim();
