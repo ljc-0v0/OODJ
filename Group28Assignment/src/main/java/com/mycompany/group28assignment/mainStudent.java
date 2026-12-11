@@ -207,108 +207,12 @@ public class mainStudent extends javax.swing.JFrame {
         page.setVisible(true);
         this.setVisible(false);   // Back or X on the rating page shows it again
     }
-private void btnProfileActionPerformed(java.awt.event.ActionEvent evt) {
+   private void btnProfileActionPerformed(java.awt.event.ActionEvent evt) {
     if (currentStudent == null) {
         JOptionPane.showMessageDialog(this, "Student information is missing.");
         return;
     }
-
-    JFrame profileFrame = new JFrame("Profile");
-    profileFrame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
-
-    // ---- Header ----
-    JLabel title = new JLabel("Profile");
-    title.setFont(new Font("Segoe UI", Font.BOLD, 26));
-    title.setForeground(TEXT_MAIN);
-    title.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-    JLabel subtitle = new JLabel("Your account details");
-    subtitle.setFont(new Font("Segoe UI", Font.PLAIN, 14));
-    subtitle.setForeground(TEXT_MUTED);
-    subtitle.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-    JPanel titleBlock = new JPanel();
-    titleBlock.setOpaque(false);
-    titleBlock.setLayout(new BoxLayout(titleBlock, BoxLayout.Y_AXIS));
-    titleBlock.add(title);
-    titleBlock.add(Box.createVerticalStrut(4));
-    titleBlock.add(subtitle);
-
-    JPanel header = new JPanel(new BorderLayout());
-    header.setOpaque(false);
-    header.setBorder(BorderFactory.createEmptyBorder(0, 0, 20, 0));
-    header.add(titleBlock, BorderLayout.WEST);
-
-    // ---- Card ----
-    JPanel card = new JPanel(new GridBagLayout());
-    card.setBackground(CARD_BG);
-    card.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(BORDER_CLR, 1, true),
-            BorderFactory.createEmptyBorder(24, 24, 24, 24)));
-
-    GridBagConstraints g = new GridBagConstraints();
-    g.insets = new Insets(6, 6, 6, 6);
-    g.fill = GridBagConstraints.HORIZONTAL;
-    g.anchor = GridBagConstraints.WEST;
-
-    addProfileRow(card, g, 0, "User ID", currentStudent.getStudentID());
-    addProfileRow(card, g, 1, "Name", currentStudent.getUserName());
-    addProfileRow(card, g, 2, "Role", "Student");
-
-    // ---- Buttons ----
-    Runnable goBack = () -> {
-        profileFrame.dispose();
-        this.setVisible(true);
-    };
-
-    JButton backBtn = new JButton("← Back");
-    backBtn.setFont(new Font("Segoe UI", Font.BOLD, 13));
-    backBtn.setForeground(TEXT_MAIN);
-    backBtn.setBackground(Color.WHITE);
-    backBtn.setFocusPainted(false);
-    backBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-    backBtn.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(BORDER_CLR, 1, true),
-            BorderFactory.createEmptyBorder(8, 16, 8, 16)));
-    backBtn.addActionListener(e -> goBack.run());
-
-    JButton logout = new JButton("Logout");
-    styleLogoutButton(logout);
-    logout.addActionListener(e -> {
-        int answer = JOptionPane.showConfirmDialog(profileFrame,
-                "Are you sure you want to log out?", "Log Out",
-                JOptionPane.YES_NO_OPTION);
-        if (answer == JOptionPane.YES_OPTION) {
-            profileFrame.dispose();
-            dispose();
-            Group28Assignment.login();
-        }
-    });
-
-    JPanel bottom = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
-    bottom.setOpaque(false);
-    bottom.setBorder(BorderFactory.createEmptyBorder(20, 0, 0, 0));
-    bottom.add(backBtn);
-    bottom.add(logout);
-
-    // ---- Outer ----
-    JPanel outer = new JPanel(new BorderLayout(0, 20));
-    outer.setBackground(BG_PAGE);
-    outer.setBorder(BorderFactory.createEmptyBorder(30, 40, 30, 40));
-    outer.add(header, BorderLayout.NORTH);
-    outer.add(card, BorderLayout.CENTER);
-    outer.add(bottom, BorderLayout.SOUTH);
-
-    profileFrame.addWindowListener(new WindowAdapter() {
-        @Override
-        public void windowClosing(WindowEvent e) {
-            goBack.run();   // X also returns to dashboard
-        }
-    });
-
-    profileFrame.setContentPane(outer);
-    profileFrame.setSize(1000, 800);
-    profileFrame.setLocationRelativeTo(null);
+    MainFrame profileFrame = new MainFrame(currentStudent, this);
     profileFrame.setVisible(true);
     this.setVisible(false);
 }
