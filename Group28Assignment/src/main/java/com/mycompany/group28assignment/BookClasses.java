@@ -43,19 +43,19 @@ public class BookClasses extends javax.swing.JFrame {
             java.util.logging.Logger.getLogger(BookClasses.class.getName());
     private static final Pattern BOOKING_ID_PATTERN = Pattern.compile("^B(\\d+)$", Pattern.CASE_INSENSITIVE);
 
-    // Default discipline used when schedules.txt has no 11th field
-    private static final String DEFAULT_INSTRUCTOR = "General";
+    // Shown when no instructor can be found (users lookup failed and no s[10])
+    private static final String DEFAULT_INSTRUCTOR = "TBA";
     // Table columns (shared by initComponents and configureTableColumns)
     private static final String[] TABLE_COLUMNS = {
-    "ClassID", "ClassName", "Discipline", "Instructor",
-    "Date", "Time", "Capacity", "Fee(RM)"
+        "ClassID", "ClassName", "Discipline", "Instructor",
+        "Date", "Time", "Capacity", "Fee(RM)"
     };
-    
 
     private final String studentID;
     private final javax.swing.JFrame parentDashboard;
     private final Path classFile = Paths.get("data", "schedules.txt");
     private final Path bookingFile = Paths.get("data", "bookings.txt");
+    private final Path userFile = Paths.get("data", "users.txt"); // change if your users file has another name
 
     private boolean paymentOpen = false;
 
@@ -304,6 +304,30 @@ public class BookClasses extends javax.swing.JFrame {
         return bookedByStudent;
     }
 
+    // UserID(upper) -> username. Only active users with role Instructor.
+    // users file format: UID | username | email | passwordHash | phone | role | createdBy | active
+    private Map<String, String> loadInstructorMap() {
+        Map<String, String> map = new HashMap<>();
+        if (!Files.exists(userFile)) {
+            return map;
+        }
+        try {
+            for (String line : Files.readAllLines(userFile, StandardCharsets.UTF_8)) {
+                if (line.isBlank()) {
+                    continue;
+                }
+                String[] u = line.split("\\s*\\|\\s*", -1);
+                if (u.length >= 8
+                        && "Instructor".equalsIgnoreCase(u[5].trim())
+                        && "true".equalsIgnoreCase(u[7].trim())) {
+                    map.put(u[0].trim().toUpperCase(), u[1].trim());
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return map;
+    }
+
     private void openDatePicker() {
         JDialog dialog = new JDialog(this, "Select Date", true);
         dialog.setLayout(new BorderLayout(8, 8));
@@ -452,6 +476,7 @@ public class BookClasses extends javax.swing.JFrame {
 
             Map<String, Integer> bookedCounts = getBookedCounts();
             Set<String> studentBookedClasses = getStudentBookedClassIDs();
+            Map<String, String> instructorMap = loadInstructorMap();
             List<String> lines = Files.readAllLines(classFile, StandardCharsets.UTF_8);
             List<ClassEntry> rows = new ArrayList<>();
             LocalDate today = LocalDate.now();
@@ -465,7 +490,7 @@ public class BookClasses extends javax.swing.JFrame {
                     continue;
                 }
 
-                // ClassID | ClassName | Instructor | Date | Time | Capacity | Status | Fee | Duration | UserID | [Discipline]
+                // ClassID | ClassName | Discipline | Date | Time | Capacity | Status | Fee | Duration | UserID | [InstructorName]
                 String classID = s[0].trim();
 
                 if (studentBookedClasses.contains(classID.toUpperCase())) {
@@ -474,8 +499,17 @@ public class BookClasses extends javax.swing.JFrame {
 
                 String className = s[1].trim();
                 String discipline = s[2].trim();
-                String instructor = (s.length > 10 && !s[10].trim().isEmpty())
-                 ? s[10].trim() : DEFAULT_INSTRUCTOR;
+
+                // Instructor: 1) look up by UserID (s[9]) in users file
+                //             2) fall back to s[10] if present
+                //             3) otherwise DEFAULT_INSTRUCTOR
+                String userID = s[9].trim().toUpperCase();
+                String instructor = instructorMap.get(userID);
+                if (instructor == null || instructor.isEmpty()) {
+                    instructor = (s.length > 10 && !s[10].trim().isEmpty())
+                            ? s[10].trim() : DEFAULT_INSTRUCTOR;
+                }
+
                 String date = s[3].trim();
                 String time = toAmPm(s[4].trim());
                 String status = s[6].trim().isEmpty() ? "Available" : s[6].trim();
@@ -551,8 +585,8 @@ public class BookClasses extends javax.swing.JFrame {
                 }
 
                 Object[] row = new Object[]{
-                classID, className, discipline, instructor,
-                date, time, capacityDisplay, fee
+                    classID, className, discipline, instructor,
+                    date, time, capacityDisplay, fee
                 };
                 rows.add(new ClassEntry(parsed, date, row));
             }
@@ -625,7 +659,7 @@ public class BookClasses extends javax.swing.JFrame {
         int selectedRow = jTable1.convertRowIndexToModel(viewRow);
         DefaultTableModel model = (DefaultTableModel) jTable1.getModel();
 
-        // 0=ClassID, 1=ClassName, 2=Instructor, 3=Discipline, 4=Date, 5=Time, 6=Capacity, 7=Fee(RM)
+        // 0=ClassID, 1=ClassName, 2=Discipline, 3=Instructor, 4=Date, 5=Time, 6=Capacity, 7=Fee(RM)
         String classID = model.getValueAt(selectedRow, 0).toString();
         String className = model.getValueAt(selectedRow, 1).toString();
         String discipline = model.getValueAt(selectedRow, 2).toString();
@@ -661,8 +695,8 @@ public class BookClasses extends javax.swing.JFrame {
         }
 
         int confirm = JOptionPane.showConfirmDialog(this,
-                String.format("Confirm booking for:\nClass: %s (%s)\nDiscipline: %s\nDate: %s at %s\nFee: RM%.2f\n\nProceed to payment?",
-                        className, classID, discipline, date, time, fee),
+                String.format("Confirm booking for:\nClass: %s (%s)\nDiscipline: %s\nInstructor: %s\nDate: %s at %s\nFee: RM%.2f\n\nProceed to payment?",
+                        className, classID, discipline, instructor, date, time, fee),
                 "Confirm Booking", JOptionPane.YES_NO_OPTION);
         if (confirm != JOptionPane.YES_OPTION) {
             return;
