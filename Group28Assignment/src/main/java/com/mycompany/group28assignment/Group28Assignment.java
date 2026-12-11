@@ -119,6 +119,8 @@ public class Group28Assignment{
         if (currentUser instanceof Student student){
             mainStudent dashboard = new mainStudent(student);
             dashboard.setVisible(true);
+        }else{
+            SwingUtilities.invokeLater(() -> {new MainFrame(currentUser).setVisible(true);});
         }
     } catch (Exception ex) {
         ex.printStackTrace();
