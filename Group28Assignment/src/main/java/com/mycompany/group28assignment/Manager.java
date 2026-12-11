@@ -331,7 +331,7 @@ public class Manager extends User {
         JTextField createdByInput = new JTextField(this.userName, 15);
         JComboBox<Status> statusBox = new JComboBox<>(Status.values());
         JButton changePassBtn = ghostBtn("Change Password");
-        changePassBtn.addActionListener(e -> resetPasswordFrame());
+        changePassBtn.addActionListener(e -> resetPasswordFrame(uid));
 
         uidInput.setEditable(false);
         roleInput.setEditable(false);
@@ -776,7 +776,7 @@ public class Manager extends User {
         JTextField createdByInput = new JTextField(this.userName, 15);
         JComboBox<Status> statusBox = new JComboBox<>(Status.values());
         JButton changePassBtn = ghostBtn("Change Password");
-        changePassBtn.addActionListener(e -> resetPasswordFrame());
+        changePassBtn.addActionListener(e -> resetPasswordFrame(uid));
 
         uidInput.setEditable(false);
         roleInput.setEditable(false);
@@ -1684,15 +1684,8 @@ public class Manager extends User {
         return page;
     }
 
-    // ===================== REFRESH BUTTON HELPER =====================
-    private JButton makeRefreshButton(Runnable onRefresh) {
-        JButton btn = successBtn("Refresh");
-        btn.addActionListener(e -> onRefresh.run());
-        return btn;
-    }
-
     // ===================== RESET PASSWORD DIALOG =====================
-    private JDialog resetPasswordFrame() {
+    private JDialog resetPasswordFrame(String uid) {
         JDialog frame = new JDialog(mainFrame, "Reset Password",
                 Dialog.ModalityType.APPLICATION_MODAL);
         frame.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
@@ -1830,7 +1823,7 @@ public class Manager extends User {
                 return;
             }
             try {
-                boolean ok = updatePasswordInFile(this.userID, DigestUtils.md5Hex(np));
+                boolean ok = updatePasswordInFile(uid, DigestUtils.md5Hex(np));
                 if (ok) {
                     JOptionPane.showMessageDialog(frame,
                             "Password updated successfully.",

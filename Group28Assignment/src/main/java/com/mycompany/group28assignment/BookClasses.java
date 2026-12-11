@@ -39,8 +39,8 @@ public class BookClasses extends javax.swing.JFrame {
     private static final Font FONT_BOLD = new Font("Segoe UI", Font.BOLD, 13);
     private static final Font FONT_TITLE = new Font("Segoe UI", Font.BOLD, 22);
 
-    private static final java.util.logging.Logger logger =
-            java.util.logging.Logger.getLogger(BookClasses.class.getName());
+    private static final java.util.logging.Logger logger
+            = java.util.logging.Logger.getLogger(BookClasses.class.getName());
     private static final Pattern BOOKING_ID_PATTERN = Pattern.compile("^B(\\d+)$", Pattern.CASE_INSENSITIVE);
 
     // Shown when the UserID (s[9]) cannot be found as an active Instructor in users.txt

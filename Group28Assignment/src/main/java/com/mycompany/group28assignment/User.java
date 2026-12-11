@@ -52,6 +52,7 @@ public class User {
                     this.userID = userID;
                     this.userName = parts[1];
                     this.userEmail = parts[2];
+                    this.userPassword = parts[3];
                     this.userRole = parts[5];
                     this.userPhoneNum = parts[4];
                     this.createdBy = parts[6];
@@ -79,6 +80,7 @@ public class User {
     public String getUserID()    { return userID; }
     public String getUserName()  { return userName; }
     public String getUserEmail() { return userEmail; }
+    public String getPassword() { return userPassword; }
     public String getPhoneNum()  { return userPhoneNum; }
     public String getUserRole() { return userRole; }
     public String getCreatedBy() { return createdBy; }
