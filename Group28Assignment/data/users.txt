@@ -19,3 +19,5 @@ UID000018|instructor3|ads@sd.asd|b45cffe084dd3d20d928bee85e7b0f21|012547836|Inst
 UID000019|aaa|aaa@aa.cco|b45cffe084dd3d20d928bee85e7b0f21|456985632|Manager|UID000001|true
 UID000020|aaa1|aaaa@xs.com|f8f9e9dfccee3c92a581057772f9fa57|458796321|Admin|UID000001|true
 UID000021|bbb|asd@asdc.asd|ab0fc56bc575bb7e48fe00e188775a21|456321780|Manager|UID000015|true
+UID000022|Manager1|manager1@gmail.com|f662834b04a38856a3f36bd7ba99e5c3|014785236|Manager|UID000001|true
+UID000023|Manager11|manager11@gmail.com|f662834b04a38856a3f36bd7ba99e5c3|014785236|Manager|UID000001|true

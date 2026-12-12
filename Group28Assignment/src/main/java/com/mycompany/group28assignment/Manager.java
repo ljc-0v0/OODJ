@@ -608,6 +608,7 @@ public class Manager extends User {
             }
         });
 
+        // ---- Filter controls ----
         JTextField searchField = new JTextField(22);
         styleField(searchField);
         String[] fields = {"All", "ID", "Name", "Email", "Phone No.", "Modified By"};
@@ -663,16 +664,8 @@ public class Manager extends User {
             statusBox.setSelectedIndex(1);
             searchField.requestFocus();
         });
-        JButton addBtn = primaryBtn("+ Add Manager");
-        addBtn.addActionListener(e
-                -> mainFrame.refresh("CreateManager",
-                        () -> createManagerPanel(mainFrame)));
-        JButton refreshBtn = successBtn("Refresh");
-        refreshBtn.addActionListener(e
-                -> mainFrame.refresh("ViewManager", () -> loadManagerPanel(mainFrame)));
-        JButton backBtn = ghostBtn("← Back");
-        backBtn.addActionListener(e -> mainFrame.showPanel("Manager"));
 
+        // ---- First row: filters ----
         JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         filters.setOpaque(false);
         filters.add(formLabel("Status"));
@@ -683,20 +676,31 @@ public class Manager extends User {
         filters.add(searchBtn);
         filters.add(clearBtn);
 
+        // ---- Second row: actions ----
+        JButton addBtn = primaryBtn("+ Add Manager");
+        addBtn.addActionListener(e -> mainFrame.showPanel("CreateManager"));
+        JButton refreshBtn = successBtn("Refresh");
+        refreshBtn.addActionListener(e
+                -> mainFrame.refresh("ViewManager", () -> loadManagerPanel(mainFrame)));
+        JButton backBtn = ghostBtn("← Back");
+        backBtn.addActionListener(e -> mainFrame.showPanel("Manager"));
+
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         actions.setOpaque(false);
         actions.add(backBtn);
         actions.add(refreshBtn);
         actions.add(addBtn);
 
+        // ---- Stack filters over actions ----
+        JPanel controls = new JPanel(new BorderLayout(0, 8));
+        controls.setOpaque(false);
+        controls.add(filters, BorderLayout.NORTH);
+        controls.add(actions, BorderLayout.SOUTH);
+
         JPanel topBar = new JPanel(new BorderLayout(0, 12));
         topBar.setOpaque(false);
         topBar.add(sectionHeader("Managers", "View and manage manager accounts"), BorderLayout.NORTH);
-        JPanel bar = new JPanel(new BorderLayout(10, 0));
-        bar.setOpaque(false);
-        bar.add(filters, BorderLayout.CENTER);
-        bar.add(actions, BorderLayout.EAST);
-        topBar.add(bar, BorderLayout.SOUTH);
+        topBar.add(controls, BorderLayout.SOUTH);
 
         JPanel page = pagePanel();
         page.add(topBar, BorderLayout.NORTH);
@@ -1019,14 +1023,15 @@ public class Manager extends User {
         actions.add(refreshBtn);
         actions.add(addBtn);
 
+        JPanel controls = new JPanel(new BorderLayout(0, 8));
+        controls.setOpaque(false);
+        controls.add(filters, BorderLayout.NORTH);
+        controls.add(actions, BorderLayout.SOUTH);
+
         JPanel topBar = new JPanel(new BorderLayout(0, 12));
         topBar.setOpaque(false);
         topBar.add(sectionHeader("Administrators", "View and manage administrator accounts"), BorderLayout.NORTH);
-        JPanel bar = new JPanel(new BorderLayout(10, 0));
-        bar.setOpaque(false);
-        bar.add(filters, BorderLayout.CENTER);
-        bar.add(actions, BorderLayout.EAST);
-        topBar.add(bar, BorderLayout.SOUTH);
+        topBar.add(controls, BorderLayout.SOUTH);
 
         JPanel page = pagePanel();
         page.add(topBar, BorderLayout.NORTH);
