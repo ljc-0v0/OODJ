@@ -51,7 +51,7 @@ public class Group28Assignment{
         passwordPanel.add(passwordLabel);
         passwordPanel.add(passwordInput);
 
-        JPanel showPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        JPanel showPanel = new JPanel(new FlowLayout(FlowLayout.CENTER));
         showPanel.add(showPassword);
 
         // add to frame

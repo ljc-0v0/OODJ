@@ -271,6 +271,11 @@ public class Manager extends User {
         styleField(phoneInput);
         styleField(createdByInput);
         styleCombo(statusBox);
+        
+        usernameInput.setText("");
+        passwordInput.setText("");
+        emailInput.setText("");
+        phoneInput.setText("");
 
         blockWhitespace(usernameInput);
         blockWhitespace(passwordInput);
@@ -440,26 +445,34 @@ public class Manager extends User {
         if (username.isEmpty()) {
             warn(mainFrame, "Username is required.", usernameInput);
             return;
-        } else if (!username.isEmpty() && uid == null) {
+        }
+
+        if (uid == null) {
             try {
                 List<String> lines = Files.readAllLines(Path.of("data/users.txt"));
                 for (String line : lines) {
                     if (line.isBlank()) {
                         continue;
                     }
-                    String[] parts = line.split("\\|");
+                    String[] parts = line.split("\\|", -1);
+                    if (parts.length < 8) {
+                        continue;
+                    }
                     if (parts[1].equalsIgnoreCase(username)) {
                         warn(mainFrame,
-                                "username '" + username + "' already exsits!!",
+                                "Username '" + username + "' already exists!!",
                                 usernameInput);
+                        return;
                     }
                 }
             } catch (IOException e) {
                 JOptionPane.showMessageDialog(mainFrame,
                         "Read Failed: " + e.getMessage(),
                         "Error", JOptionPane.ERROR_MESSAGE);
+                return;
             }
         }
+
         String passwordRegex = "^(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9]).{8,}$";
         if (!password.matches(passwordRegex) && uid == null) {
             warn(mainFrame,
@@ -468,14 +481,44 @@ public class Manager extends User {
                     passwordInput);
             return;
         }
+
         if (!email.matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
             warn(mainFrame, "Email must look like name@domain.com.", emailInput);
             return;
         }
+
+        try {
+            List<String> lines = Files.readAllLines(Path.of("data/users.txt"));
+            for (String line : lines) {
+                if (line.isBlank()) {
+                    continue;
+                }
+                String[] parts = line.split("\\|", -1);
+                if (parts.length < 8) {
+                    continue;
+                }
+                if (uid != null && parts[0].equalsIgnoreCase(uid)) {
+                    continue;
+                }
+                if (parts[2].equalsIgnoreCase(email)) {
+                    warn(mainFrame,
+                            "Email '" + email + "' already exists!!",
+                            emailInput);
+                    return;
+                }
+            }
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(mainFrame,
+                    "Read Failed: " + e.getMessage(),
+                    "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
         if (!phoneNo.matches("\\d{9}")) {
             warn(mainFrame, "Phone number must be exactly 9 digits.", phoneInput);
             return;
         }
+
         try {
             if (uid != null && !uid.isEmpty()) {
                 try {
@@ -484,17 +527,21 @@ public class Manager extends User {
                         if (line.isBlank()) {
                             continue;
                         }
-                        String[] parts = line.split("\\|");
+                        String[] parts = line.split("\\|", -1);
                         if (parts[0].equalsIgnoreCase(uid)) {
                             User editUser = new User(uid);
                             editUser.editInFile(username, email, phoneNo, createdBy, status);
                             JOptionPane.showMessageDialog(mainFrame,
                                     role + " updated: " + username,
                                     "Success", JOptionPane.INFORMATION_MESSAGE);
+                            break;
                         }
                     }
                 } catch (IOException e) {
-                    System.err.println("Read failed: " + e.getMessage());
+                    JOptionPane.showMessageDialog(mainFrame,
+                            "Save failed: " + e.getMessage(),
+                            "Error", JOptionPane.ERROR_MESSAGE);
+                    return;
                 }
             } else {
                 User newUser = new User(username, email, password, phoneNo, role, createdBy, status);
@@ -503,6 +550,7 @@ public class Manager extends User {
                         role + " created: " + username,
                         "Success", JOptionPane.INFORMATION_MESSAGE);
             }
+
             if (role.equals("Manager")) {
                 mainFrame.refresh("ViewManager", () -> loadManagerPanel(mainFrame));
             } else if (role.equals("Admin")) {
@@ -616,7 +664,9 @@ public class Manager extends User {
             searchField.requestFocus();
         });
         JButton addBtn = primaryBtn("+ Add Manager");
-        addBtn.addActionListener(e -> mainFrame.showPanel("CreateManager"));
+        addBtn.addActionListener(e
+                -> mainFrame.refresh("CreateManager",
+                        () -> createManagerPanel(mainFrame)));
         JButton refreshBtn = successBtn("Refresh");
         refreshBtn.addActionListener(e
                 -> mainFrame.refresh("ViewManager", () -> loadManagerPanel(mainFrame)));
@@ -719,6 +769,11 @@ public class Manager extends User {
         styleField(phoneInput);
         styleField(createdByInput);
         styleCombo(statusBox);
+        
+        usernameInput.setText("");
+        passwordInput.setText("");
+        emailInput.setText("");
+        phoneInput.setText("");
 
         blockWhitespace(usernameInput);
         blockWhitespace(passwordInput);
@@ -939,7 +994,9 @@ public class Manager extends User {
             searchField.requestFocus();
         });
         JButton addBtn = primaryBtn("+ Add Admin");
-        addBtn.addActionListener(e -> mainFrame.showPanel("CreateAdmin"));
+        addBtn.addActionListener(e
+                -> mainFrame.refresh("CreateAdmin",
+                        () -> createAdminPanel(mainFrame)));
         JButton refreshBtn = successBtn("Refresh");
         refreshBtn.addActionListener(e
                 -> mainFrame.refresh("ViewAdmin", () -> loadAdminPanel(mainFrame)));
