@@ -412,7 +412,9 @@ public class Manager extends User {
                 }
                 String[] parts = line.split("\\|", -1);
                 if (parts.length >= 1 && parts[0].equals(uid)) {
-                    return line;
+                    String createdByName = new User(parts[6]).getUserName();
+                    parts[6] = createdByName;
+                    return String.join("|", parts);
                 }
             }
         } catch (IOException e) {
