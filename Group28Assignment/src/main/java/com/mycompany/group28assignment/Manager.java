@@ -1154,14 +1154,15 @@ public class Manager extends User {
         actions.add(backBtn);
         actions.add(refreshBtn);
 
+        JPanel controls = new JPanel(new BorderLayout(0, 8));
+        controls.setOpaque(false);
+        controls.add(filters, BorderLayout.NORTH);
+        controls.add(actions, BorderLayout.SOUTH);
+
         JPanel topBar = new JPanel(new BorderLayout(0, 12));
         topBar.setOpaque(false);
         topBar.add(sectionHeader("Staff", "View and manage instructors and officers"), BorderLayout.NORTH);
-        JPanel bar = new JPanel(new BorderLayout(10, 0));
-        bar.setOpaque(false);
-        bar.add(filters, BorderLayout.CENTER);
-        bar.add(actions, BorderLayout.EAST);
-        topBar.add(bar, BorderLayout.SOUTH);
+        topBar.add(controls, BorderLayout.SOUTH);
 
         JPanel page = pagePanel();
         page.add(topBar, BorderLayout.NORTH);
@@ -1277,14 +1278,15 @@ public class Manager extends User {
         actions.add(backBtn);
         actions.add(refreshBtn);
 
+        JPanel controls = new JPanel(new BorderLayout(0, 8));
+        controls.setOpaque(false);
+        controls.add(filters, BorderLayout.NORTH);
+        controls.add(actions, BorderLayout.SOUTH);
+
         JPanel topBar = new JPanel(new BorderLayout(0, 12));
         topBar.setOpaque(false);
         topBar.add(sectionHeader("Instructors", "Average rate & total classes per instructor"), BorderLayout.NORTH);
-        JPanel bar = new JPanel(new BorderLayout(10, 0));
-        bar.setOpaque(false);
-        bar.add(filters, BorderLayout.CENTER);
-        bar.add(actions, BorderLayout.EAST);
-        topBar.add(bar, BorderLayout.SOUTH);
+        topBar.add(controls, BorderLayout.SOUTH);
 
         JPanel page = pagePanel();
         page.add(topBar, BorderLayout.NORTH);
