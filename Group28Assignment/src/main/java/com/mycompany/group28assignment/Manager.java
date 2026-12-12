@@ -1146,11 +1146,11 @@ public class Manager extends User {
         filters.add(formLabel("Filter by"));
         filters.add(columnBox);
         filters.add(searchField);
-        filters.add(searchBtn);
-        filters.add(clearBtn);
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         actions.setOpaque(false);
+        actions.add(searchBtn);
+        actions.add(clearBtn);
         actions.add(backBtn);
         actions.add(refreshBtn);
 
