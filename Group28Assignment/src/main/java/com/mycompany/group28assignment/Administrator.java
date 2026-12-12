@@ -607,6 +607,7 @@ public class Administrator extends User {
         JButton backBtn = ghostBtn("← Back");
         backBtn.addActionListener(e -> frame.showPanel("AdminHome"));
 
+        // ---- First row: filters ----
         JPanel filterBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         filterBar.setOpaque(false);
         filterBar.add(formLabel("Status"));
@@ -617,11 +618,18 @@ public class Administrator extends User {
         filterBar.add(searchBtn);
         filterBar.add(resetBtn);
 
+        // ---- Second row: actions ----
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         actions.setOpaque(false);
         actions.add(backBtn);
         actions.add(refreshBtn);
         actions.add(addBtn);
+
+        // ---- Stack filters over actions ----
+        JPanel controls = new JPanel(new BorderLayout(0, 8));
+        controls.setOpaque(false);
+        controls.add(filterBar, BorderLayout.NORTH);
+        controls.add(actions, BorderLayout.SOUTH);
 
         JPanel topBar = new JPanel(new BorderLayout(0, 12));
         topBar.setOpaque(false);
@@ -629,12 +637,7 @@ public class Administrator extends User {
                 "View and manage " + noun
                 + " accounts (double-click a row to edit)"),
                 BorderLayout.NORTH);
-
-        JPanel bar = new JPanel(new BorderLayout(10, 0));
-        bar.setOpaque(false);
-        bar.add(filterBar, BorderLayout.CENTER);
-        bar.add(actions, BorderLayout.EAST);
-        topBar.add(bar, BorderLayout.SOUTH);
+        topBar.add(controls, BorderLayout.SOUTH);
 
         JPanel page = pagePanel();
         page.add(topBar, BorderLayout.NORTH);
