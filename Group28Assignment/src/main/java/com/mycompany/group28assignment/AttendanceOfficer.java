@@ -39,21 +39,7 @@ public class AttendanceOfficer extends User {
     }
 
     public AttendanceOfficer(String userID) {
-        try {
-            List<String> lines = Files.readAllLines(getDataFile("users.txt"));
-            for (String line : lines) {
-                String[] parts = line.split("\\|");
-                if (!userID.isEmpty() && userID.equals(parts[0])) {
-                    this.userName = parts[1];
-                    this.userEmail = parts[2];
-                    this.userRole = parts[5];
-                    this.userPhoneNum = parts[4];
-                    this.createdBy = parts[6];
-                    break;
-                }
-            }
-        } catch (Exception ex) {
-        }
+        super(userID);
     }
 
     private JPanel pagePanel() {
@@ -666,7 +652,7 @@ public class AttendanceOfficer extends User {
                     continue;
                 }
                 String[] parts = line.split("\\|", -1);
-                if (parts.length < 9) {
+                if (parts.length < 4) {
                     continue;
                 }
                 String userID = parts[1].trim();
@@ -1433,7 +1419,7 @@ public class AttendanceOfficer extends User {
                         continue;
                     }
                     String[] parts = line.split("\\|", -1);
-                    if (parts.length < 9) {
+                    if (parts.length < 4) {
                         continue;
                     }
                     if (!parts[parts.length - 1].trim().equalsIgnoreCase("Booked")) {
