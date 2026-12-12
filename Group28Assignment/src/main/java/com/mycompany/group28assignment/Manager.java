@@ -1975,6 +1975,10 @@ public class Manager extends User {
 
     public JPanel revenueDashboardPanel(MainFrame mainFrame) {
         JPanel panel = pagePanel();
+        
+        JPanel header = sectionHeader(
+            "Revenue Dashboard",
+            "Total revenue and top instructor");
 
         JLabel revenueValue = new JLabel("RM 0.00");
         JLabel topInstructorValue = new JLabel("—");
