@@ -2014,10 +2014,17 @@ public class Manager extends User {
         filterRow.add(formLabel("Year"));
         filterRow.add(yearBox);
 
-        JPanel topBlock = new JPanel(new BorderLayout(0, 12));
+        JPanel summaryBlock = new JPanel(new BorderLayout(0, 12));
+        summaryBlock.setOpaque(false);
+        summaryBlock.add(summaryRow, BorderLayout.NORTH);
+        summaryBlock.add(filterRow, BorderLayout.SOUTH);
+
+        JPanel topBlock = new JPanel(new BorderLayout(0, 16));
         topBlock.setOpaque(false);
-        topBlock.add(summaryRow, BorderLayout.NORTH);
-        topBlock.add(filterRow, BorderLayout.SOUTH);
+        topBlock.add(header, BorderLayout.NORTH);
+        topBlock.add(summaryBlock, BorderLayout.SOUTH);
+
+        panel.add(topBlock, BorderLayout.NORTH);
 
         BarChartPanel chart = new BarChartPanel();
         JScrollPane chartScroll = scroll(chart);
