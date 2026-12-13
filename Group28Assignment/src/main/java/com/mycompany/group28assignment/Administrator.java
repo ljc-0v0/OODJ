@@ -312,9 +312,13 @@ public class Administrator extends User {
         JPanel grid = new JPanel(new GridLayout(0, 3, 20, 20));
         grid.setOpaque(false);
 
+        JButton profileBtn = new JButton("Profile");
         JButton staffBtn = new JButton("Manage Staff");
         JButton studentBtn = new JButton("Manage Students");
         JButton paymentBtn = new JButton("Payment History");
+
+        profileBtn.addActionListener(e
+                -> frame.showPanel("Profile"));
 
         staffBtn.addActionListener(e
                 -> frame.showPanel("AdminStaff"));
@@ -325,10 +329,12 @@ public class Administrator extends User {
         paymentBtn.addActionListener(e
                 -> frame.showPanel("AdminPayments"));
 
+        styleCardButton(profileBtn);
         styleCardButton(staffBtn);
         styleCardButton(studentBtn);
         styleCardButton(paymentBtn);
 
+        grid.add(profileBtn);
         grid.add(staffBtn);
         grid.add(studentBtn);
         grid.add(paymentBtn);
